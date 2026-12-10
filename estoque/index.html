@@ -56,6 +56,12 @@ button.s:hover{border-color:var(--gold);background:#fffdf8;filter:none}
 button.d{background:#fff;color:var(--red);border:1px solid var(--line);box-shadow:none;font-weight:500}
 button.d:hover{background:var(--red-bg);border-color:#f0c7c1;filter:none}
 button.wa{background:linear-gradient(180deg,#2fd06c,#1ea652);box-shadow:0 2px 8px rgba(30,166,82,.3)}
+button.sm small{opacity:.7}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chips button{background:#fff;border:1px solid var(--line);color:var(--ink);padding:6px 14px;border-radius:99px;cursor:pointer;font-size:13px;transition:.15s}
+.chips button:hover{border-color:var(--gold)}
+.chips button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.g-masculino{background:#e3ecf7;color:#2c5a93}.g-feminino{background:#f8e4ee;color:#a8366b}.g-unissex{background:#ece6f6;color:#6a4a9c}.g-nd{background:#eee;color:var(--mut)}
 button.sm{padding:5px 11px;font-size:13px;border-radius:8px}
 .tag{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:#eee}
 .low{background:var(--red-bg);color:var(--red)}.ok{background:var(--green-bg);color:var(--green)}
@@ -208,6 +214,17 @@ function render(){
 }
 function go(t){tab=t;render()}
 
+/* ---------- GÊNERO ---------- */
+const GEN=[['masculino','Masculino'],['feminino','Feminino'],['unissex','Unissex']];
+const genNome=g=>(GEN.find(x=>x[0]===g)||[0,'Sem gênero'])[1];
+const tagGen=g=>`<span class="tag g-${g||'nd'}">${genNome(g)}</span>`;
+let fGen='';
+function optsProd(lista){
+  const grupo=(g,ps)=>ps.length?`<optgroup label="${genNome(g)}">${ps.map(p=>`<option value="${p.id}">${esc(p.nome)} ${esc(p.ml)}ml — ${R(p.preco)} (${p.estoque} em estoque)</option>`).join('')}</optgroup>`:'';
+  const ord=[...lista].sort((a,b)=>a.nome.localeCompare(b.nome));
+  return [...GEN.map(([g])=>grupo(g,ord.filter(p=>p.genero===g))),grupo('',ord.filter(p=>!GEN.some(x=>x[0]===p.genero)))].join('');
+}
+
 /* ---------- PAINEL ---------- */
 function painel(){
   const mes=hoje().slice(0,7);
@@ -219,6 +236,8 @@ function painel(){
   const top={};
   vm.forEach(v=>v.itens.forEach(i=>top[i.nome]=(top[i.nome]||0)+i.qtd));
   const topL=Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const porGen={};
+  vm.forEach(v=>v.itens.forEach(i=>{const g=(prod(i.pid)||{}).genero||'';const o=porGen[g]||(porGen[g]={qtd:0,val:0});o.qtd+=i.qtd;o.val+=i.preco*i.qtd}));
   return `
   <div class="kpis">
     <div class="kpi"><small>Faturamento do mês</small><b>${R(fat)}</b></div>
@@ -231,6 +250,8 @@ function painel(){
   ${baixos.length?`<div class="tw"><table><tr><th>Produto</th><th class="n">Estoque</th><th class="n">Mínimo</th></tr>
     ${baixos.map(p=>`<tr><td>${esc(p.nome)} <span class="mut">${esc(p.ml)}ml</span></td><td class="n"><span class="tag low">${p.estoque}</span></td><td class="n">${p.minimo}</td></tr>`).join('')}</table></div>`
     :'<p class="mut">Nenhum produto abaixo do mínimo.</p>'}</div>
+  <div class="card"><h2>Vendas do mês por gênero</h2>
+  ${Object.keys(porGen).length?`<table>${[...GEN.map(x=>x[0]),''].filter(g=>porGen[g]).map(g=>`<tr><td>${tagGen(g)}</td><td class="n">${porGen[g].qtd} un.</td><td class="n">${R(porGen[g].val)}</td></tr>`).join('')}</table>`:'<p class="mut">Sem vendas neste mês ainda.</p>'}</div>
   <div class="card"><h2>Mais vendidos no mês</h2>
   ${topL.length?`<table>${topL.map(([n,q])=>`<tr><td>${esc(n)}</td><td class="n">${q} un.</td></tr>`).join('')}</table>`:'<p class="mut">Sem vendas neste mês ainda.</p>'}</div>`;
 }
@@ -245,6 +266,7 @@ function produtos(){
   <div class="grid">
     <div><label>Nome</label><input id="f_nome" required value="${esc(p?.nome)}"></div>
     <div><label>Marca / inspiração</label><input id="f_marca" value="${esc(p?.marca)}"></div>
+    <div><label>Gênero</label><select id="f_gen" required><option value="">Selecione…</option>${GEN.map(([k,n])=>`<option value="${k}" ${p?.genero===k?'selected':''}>${n}</option>`).join('')}</select></div>
     <div><label>Tamanho (ml)</label><input id="f_ml" inputmode="decimal" value="${esc(p?.ml)}"></div>
     <div><label>Custo (R$)</label><input id="f_custo" inputmode="decimal" required value="${p?p.custo:''}"></div>
     <div><label>Preço de venda (R$)</label><input id="f_preco" inputmode="decimal" required value="${p?p.preco:''}"></div>
@@ -253,10 +275,11 @@ function produtos(){
     <div class="row"><button class="b">${p?'Salvar':'Adicionar'}</button>${p?'<button type="button" class="b s" onclick="editId=null;render()">Cancelar</button>':''}</div>
   </div></form></div>
   <div class="card"><h2>Produtos (${db.produtos.length})</h2>
+  <div class="chips">${[['','Todos'],...GEN].map(([k,n])=>`<button class="${fGen===k?'on':''}" onclick="fGen='${k}';render()">${n} <small>${db.produtos.filter(p=>!k||p.genero===k).length}</small></button>`).join('')}${db.produtos.some(p=>!GEN.some(x=>x[0]===p.genero))?`<button class="${fGen==='nd'?'on':''}" onclick="fGen='nd';render()">Sem gênero <small>${db.produtos.filter(p=>!GEN.some(x=>x[0]===p.genero)).length}</small></button>`:''}</div>
   <div class="tw"><table>
   <tr><th>Produto</th><th class="n">Custo</th><th class="n">Preço</th><th class="n">Margem</th><th class="n">Estoque</th><th></th></tr>
-  ${db.produtos.map(p=>{const m=p.preco?((p.preco-p.custo)/p.preco*100):0;return `<tr>
-    <td>${esc(p.nome)}<br><span class="mut">${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''}</span></td>
+  ${db.produtos.filter(p=>!fGen||(fGen==='nd'?!GEN.some(x=>x[0]===p.genero):p.genero===fGen)).sort((a,b)=>a.nome.localeCompare(b.nome)).map(p=>{const m=p.preco?((p.preco-p.custo)/p.preco*100):0;return `<tr>
+    <td>${esc(p.nome)} ${tagGen(p.genero)}<br><span class="mut">${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''}</span></td>
     <td class="n">${R(p.custo)}</td><td class="n">${R(p.preco)}</td><td class="n">${m.toFixed(0)}%</td>
     <td class="n"><span class="tag ${p.estoque<=p.minimo?'low':'ok'}">${p.estoque}</span></td>
     <td class="n" style="white-space:nowrap">
@@ -267,7 +290,7 @@ function produtos(){
 }
 function salvaProd(e){
   e.preventDefault();
-  const d={nome:$('#f_nome').value.trim(),marca:$('#f_marca').value.trim(),ml:$('#f_ml').value.trim(),
+  const d={nome:$('#f_nome').value.trim(),marca:$('#f_marca').value.trim(),genero:$('#f_gen').value,ml:$('#f_ml').value.trim(),
     custo:num($('#f_custo').value),preco:num($('#f_preco').value),minimo:Math.round(num($('#f_min').value))};
   if(editId){Object.assign(prod(editId),d);editId=null}
   else{const est=Math.max(0,Math.round(num($('#f_est').value)));
@@ -298,7 +321,7 @@ function venda(){
   return `
   <div class="card"><h2>Nova venda</h2>
   ${disp.length?`<div class="grid">
-    <div style="grid-column:span 2"><label>Produto</label><select id="v_p">${disp.map(p=>`<option value="${p.id}">${esc(p.nome)} ${esc(p.ml)}ml — ${R(p.preco)} (${p.estoque} em estoque)</option>`).join('')}</select></div>
+    <div style="grid-column:span 2"><label>Produto</label><select id="v_p">${optsProd(disp)}</select></div>
     <div><label>Qtd</label><input id="v_q" inputmode="numeric" value="1"></div>
     <div><button class="b" onclick="addCart()">Adicionar</button></div></div>`
   :'<p class="mut">Nenhum produto com estoque. Cadastre produtos ou registre entrada.</p>'}
@@ -558,8 +581,8 @@ function baixa(t){
   let rows;
   if(t==='vendas'){rows=[['Data','Cliente','Pagamento','Itens','Desconto','Total','Lucro'],
     ...db.vendas.map(v=>[v.data,v.cliente,v.pagto,v.itens.map(i=>`${i.qtd}x ${i.nome}`).join(' | '),v.desconto,v.total,v.lucro])]}
-  else{rows=[['Produto','Marca','ml','Custo','Preço','Estoque','Mínimo'],
-    ...db.produtos.map(p=>[p.nome,p.marca,p.ml,p.custo,p.preco,p.estoque,p.minimo])]}
+  else{rows=[['Produto','Gênero','Marca','ml','Custo','Preço','Estoque','Mínimo'],
+    ...db.produtos.map(p=>[p.nome,genNome(p.genero),p.marca,p.ml,p.custo,p.preco,p.estoque,p.minimo])]}
   dl(`aura-${t}-${hoje()}.csv`,'﻿'+rows.map(r=>r.map(q).join(';')).join('\n'),'text/csv');
 }
 function restaura(f){
