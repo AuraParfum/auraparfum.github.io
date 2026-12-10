@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Aura Parfum · Entrar</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#faf7f2;color:#2a2420;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:15px}
+.box{width:100%;max-width:380px;margin:18px;background:#fff;border:1px solid #e8e0d5;border-radius:12px;padding:28px}
+h1{margin:0 0 4px;text-align:center;font-size:20px;font-weight:600;letter-spacing:.1em;color:#a8812f}
+p.sub{margin:0 0 20px;text-align:center;color:#7a6f66;font-size:13px}
+label{display:block;margin:12px 0 3px;font-size:12px;color:#7a6f66}
+input{width:100%;font:inherit;padding:10px 12px;border:1px solid #e8e0d5;border-radius:6px}
+.row{display:flex;gap:8px;margin-top:18px}
+button{flex:1;font:inherit;padding:10px;border-radius:6px;cursor:pointer;border:1px solid #e8e0d5;background:#fff;color:#2a2420}
+button.p{background:#a8812f;border-color:#a8812f;color:#fff}
+button.p:hover{background:#c9a24d}
+#msg{min-height:20px;margin:14px 0 0;text-align:center;font-size:13px;color:#b3392f}
+#msg.ok{color:#2f7d4f}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>AURA PARFUM</h1>
+  <p class="sub">Controle de estoque e vendas</p>
+  <form id="f">
+    <label for="email">E-mail</label>
+    <input id="email" type="email" required autocomplete="username">
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" minlength="6" required autocomplete="current-password">
+    <div class="row">
+      <button class="p" type="submit">Entrar</button>
+      <button type="button" id="criar">Criar conta</button>
+    </div>
+  </form>
+  <p id="msg"></p>
+</div>
+<script>
+const APP='estoque/';
+const sb=window.supabase?supabase.createClient('https://jkwyrctpegznkqnzdrpf.supabase.co','sb_publishable_M80206-r1J_x3fTTmVIt0w__eqH2Ab9'):null;
+const $=s=>document.querySelector(s);
+const msg=(t,ok)=>{const m=$('#msg');m.textContent=t;m.className=ok?'ok':''};
+if(!sb)msg('Não consegui carregar a biblioteca de login. Verifique a internet e recarregue.');
+else sb.auth.getSession().then(({data})=>{if(data.session)location.replace(APP)});
+
+$('#f').addEventListener('submit',async e=>{
+  e.preventDefault();if(!sb)return;
+  msg('Entrando…',true);
+  const {error}=await sb.auth.signInWithPassword({email:$('#email').value.trim(),password:$('#senha').value});
+  if(error)return msg(error.message==='Invalid login credentials'?'E-mail ou senha incorretos.':
+    error.message==='Email not confirmed'?'Confirme seu e-mail pelo link que enviamos antes de entrar.':error.message);
+  location.replace(APP);
+});
+$('#criar').addEventListener('click',async()=>{
+  if(!sb)return;
+  const email=$('#email').value.trim(),password=$('#senha').value;
+  if(!email||password.length<6)return msg('Informe e-mail e uma senha de 6 ou mais caracteres.');
+  msg('Criando conta…',true);
+  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.href}});
+  if(error)return msg(error.message);
+  if(data.session)location.replace(APP);
+  else msg('Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre.',true);
+});
+</script>
+</body>
+</html>

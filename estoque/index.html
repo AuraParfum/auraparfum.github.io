@@ -130,35 +130,13 @@ function ouvir(){
   addEventListener('online',push);
   setInterval(push,15000);
 }
-function loginView(msg){
-  $('#nav').innerHTML='';setSt('');
-  $('#app').innerHTML=`<div class="card login"><h2>Entrar</h2>
-    <form onsubmit="entrar(event)">
-    <label>E-mail</label><input id="l_email" type="email" required autocomplete="username">
-    <label style="margin-top:10px">Senha</label><input id="l_senha" type="password" minlength="6" required autocomplete="current-password">
-    <div class="row"><button class="b">Entrar</button><button type="button" class="b s" onclick="criarConta()">Criar conta</button></div>
-    </form><p class="mut" id="l_msg">${esc(msg||'')}</p></div>`;
-}
-async function entrar(e){
-  e.preventDefault();
-  const {error}=await sb.auth.signInWithPassword({email:$('#l_email').value.trim(),password:$('#l_senha').value});
-  if(error)return loginView(error.message==='Invalid login credentials'?'E-mail ou senha incorretos.':error.message);
-  boot();
-}
-async function criarConta(){
-  const email=$('#l_email').value.trim(),password=$('#l_senha').value;
-  if(!email||password.length<6){$('#l_msg').textContent='Informe e-mail e uma senha de 6+ caracteres.';return}
-  const {data,error}=await sb.auth.signUp({email,password});
-  if(error)return loginView(error.message);
-  if(data.session)boot();else loginView('Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre.');
-}
 async function sair(){
-  await sb.auth.signOut();localStorage.removeItem(KEY);location.reload();
+  await sb.auth.signOut();localStorage.removeItem(KEY);location.replace('../');
 }
 async function boot(){
   if(!sb){$('#app').innerHTML='<div class="card"><p>Não consegui carregar a biblioteca de sincronização. Verifique a internet e recarregue.</p></div>';return}
   const {data:{session}}=await sb.auth.getSession();
-  if(!session)return loginView();
+  if(!session){location.replace('../');return}
   user=session.user;
   try{await pull(true)}catch(e){
     user=null;
