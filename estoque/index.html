@@ -555,7 +555,7 @@ function clientes(){
 function listaCli(lista){
   if(!lista.length)return '<p class="mut">Nenhum cliente encontrado.</p>';
   return `<div class="tw"><table class="rt g2"><tr><th>Cliente</th><th class="n">Compras</th><th class="n">Total</th><th>Última</th><th class="n">Fiado</th><th></th></tr>
-  ${lista.map(({c,vs,total,saldo,ult})=>`<tr><td class="ttl">${esc(c.nome)}<br><span class="mut" style="font-weight:400">${esc(c.tel)} ${esc(c.obs)}</span></td>
+  ${lista.map(({c,vs,total,saldo,ult})=>`<tr><td class="ttl">${esc(c.nome)}<br><span class="mut" style="font-weight:400">${esc(c.tel)} ${esc(c.obs)}</span>${c.hist?`<br><span class="tag" title="Importado do app anterior; não entra no painel">App anterior: ${c.hist.compras} compra${c.hist.compras==1?'':'s'} · ${R(c.hist.total)}${c.hist.ultima?' · últ. '+c.hist.ultima.split('-').reverse().join('/'):''}</span>`:''}</td>
    <td class="n" data-l="Compras">${vs.length}</td><td class="n" data-l="Total">${R(total)}</td><td data-l="Última">${ult?ult.split('-').reverse().join('/'):'—'}</td>
    <td class="n" data-l="Fiado">${saldo>0.009?`<span class="tag low">${R(saldo)}</span>`:'—'}</td>
    <td class="n act">
