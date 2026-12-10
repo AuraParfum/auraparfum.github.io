@@ -59,8 +59,15 @@ let tab='painel';
 let cart=[];
 
 function load(){
-  try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.produtos){d.pagamentos=d.pagamentos||[];return d}}catch(e){}
-  return {produtos:[],vendas:[],movs:[],pagamentos:[],seq:1};
+  try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.produtos){return norm(d)}}catch(e){}
+  return {produtos:[],vendas:[],movs:[],pagamentos:[],clientes:[],seq:1};
+}
+function norm(d){
+  d.pagamentos=d.pagamentos||[];d.clientes=d.clientes||[];d.movs=d.movs||[];d.seq=d.seq||Date.now();
+  const k=n=>String(n||'').trim().toLowerCase();
+  [...d.vendas.map(v=>v.cliente),...d.pagamentos.map(p=>p.cliente)].forEach(n=>{
+    if(k(n)&&!d.clientes.some(c=>k(c.nome)===k(n)))d.clientes.push({id:d.seq++,nome:String(n).trim(),tel:'',obs:''})});
+  return d;
 }
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
 const $=s=>document.querySelector(s);
@@ -72,10 +79,10 @@ const prod=id=>db.produtos.find(p=>p.id===id);
 const hoje=()=>new Date().toISOString().slice(0,10);
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2200)}
 
-const TABS=[['painel','Painel'],['produtos','Produtos'],['venda','Nova venda'],['vendas','Vendas'],['fiado','Fiado'],['dados','Backup']];
+const TABS=[['painel','Painel'],['produtos','Produtos'],['venda','Nova venda'],['vendas','Vendas'],['clientes','Clientes'],['fiado','Fiado'],['dados','Backup']];
 function render(){
   $('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')">${n}</button>`).join('');
-  $('#app').innerHTML=({painel,produtos,venda,vendas,fiado,dados})[tab]();
+  $('#app').innerHTML=({painel,produtos,venda,vendas,clientes,fiado,dados})[tab]();
 }
 function go(t){tab=t;render()}
 
@@ -179,7 +186,7 @@ function venda(){
   ${cart.map((i,x)=>`<tr><td>${esc(i.nome)}</td><td class="n">${i.qtd}</td><td class="n">${R(i.preco)}</td><td class="n">${R(i.preco*i.qtd)}</td><td class="n"><button class="b d sm" onclick="cart.splice(${x},1);render()">✕</button></td></tr>`).join('')}
   </table></div>
   <div class="grid" style="margin-top:12px">
-    <div><label>Cliente</label><input id="v_cli"></div>
+    <div><label>Cliente</label><input id="v_cli" list="dl_cli" autocomplete="off"><datalist id="dl_cli">${db.clientes.map(c=>`<option value="${esc(c.nome)}">`).join('')}</datalist></div>
     <div><label>Pagamento</label><select id="v_pg"><option>Pix</option><option>Fiado</option><option>Dinheiro</option><option>Cartão de crédito</option><option>Cartão de débito</option><option>Outro</option></select></div>
     <div><label>Desconto (R$)</label><input id="v_desc" inputmode="decimal" value="0" oninput="totalVenda()"></div>
     <div><label>Data</label><input id="v_data" type="date" value="${hoje()}"></div>
@@ -205,12 +212,14 @@ function fechaVenda(){
   const sub=cart.reduce((s,i)=>s+i.preco*i.qtd,0);
   if($('#v_pg').value==='Fiado'&&!$('#v_cli').value.trim()){toast('Informe o cliente para vender fiado');return}
   const desc=Math.min(sub,Math.max(0,num($('#v_desc').value)));
+  const nomeCli=$('#v_cli').value.trim();
   let custo=0;
   const itens=cart.map(i=>{const p=prod(i.pid);if(!p||p.estoque<i.qtd)return null;
     custo+=p.custo*i.qtd;return {...i,custo:p.custo}});
   if(itens.includes(null)){toast('Estoque insuficiente, revise o carrinho');return}
   itens.forEach(i=>{prod(i.pid).estoque-=i.qtd});
-  db.vendas.push({id:uid(),data:$('#v_data').value||hoje(),cliente:$('#v_cli').value.trim(),pagto:$('#v_pg').value,
+  if(nomeCli&&!db.clientes.some(c=>ckey(c.nome)===ckey(nomeCli)))db.clientes.push({id:uid(),nome:nomeCli,tel:'',obs:''});
+  db.vendas.push({id:uid(),data:$('#v_data').value||hoje(),cliente:ex_nome(nomeCli),pagto:$('#v_pg').value,
     itens,desconto:desc,total:sub-desc,lucro:sub-desc-custo,fiado:$('#v_pg').value==='Fiado'});
   cart=[];save();toast('Venda registrada ✓');go('vendas');
 }
@@ -231,6 +240,66 @@ function estorna(id){
   const v=db.vendas.find(x=>x.id===id);
   v.itens.forEach(i=>{const p=prod(i.pid);if(p)p.estoque+=i.qtd});
   db.vendas=db.vendas.filter(x=>x.id!==id);save();toast('Venda estornada');render();
+}
+
+/* ---------- CLIENTES ---------- */
+const ex_nome=n=>{const c=db.clientes.find(c=>ckey(c.nome)===ckey(n));return c?c.nome:n};
+let cliEdit=null,cliOpen=null,cliQ='';
+function statsCli(c){
+  const vs=db.vendas.filter(v=>ckey(v.cliente)===ckey(c.nome));
+  const sd=devedores().find(d=>ckey(d.nome)===ckey(c.nome));
+  return {vs,total:vs.reduce((s,v)=>s+v.total,0),saldo:sd?sd.saldo:0,
+    ult:vs.reduce((m,v)=>v.data>m?v.data:m,'')};
+}
+function filtraCli(){
+  const q=ckey(cliQ);
+  return db.clientes.filter(x=>!q||ckey(x.nome).includes(q)||(x.tel||'').includes(cliQ.trim()))
+    .map(x=>({c:x,...statsCli(x)})).sort((a,b)=>a.c.nome.localeCompare(b.c.nome));
+}
+function clientes(){
+  const c=cliEdit?db.clientes.find(x=>x.id===cliEdit):null;
+  return `<div class="card"><h2>${c?'Editar cliente':'Novo cliente'}</h2>
+  <form onsubmit="salvaCli(event)"><div class="grid">
+    <div><label>Nome</label><input id="c_nome" required value="${esc(c?.nome)}"></div>
+    <div><label>Telefone / WhatsApp</label><input id="c_tel" inputmode="tel" value="${esc(c?.tel)}"></div>
+    <div><label>Observações</label><input id="c_obs" placeholder="ex.: gosta de amadeirados" value="${esc(c?.obs)}"></div>
+    <div class="row"><button class="b">${c?'Salvar':'Adicionar'}</button>${c?'<button type="button" class="b s" onclick="cliEdit=null;render()">Cancelar</button>':''}</div>
+  </div></form></div>
+  <div class="card"><div class="row"><h2 style="margin:0">Clientes (${db.clientes.length})</h2>
+    <input placeholder="Buscar nome ou telefone" value="${esc(cliQ)}" oninput="cliQ=this.value;$('#cli_lista').innerHTML=listaCli(filtraCli())" style="max-width:240px" class="right"></div>
+  <div id="cli_lista">${listaCli(filtraCli())}</div></div>`;
+}
+function listaCli(lista){
+  if(!lista.length)return '<p class="mut">Nenhum cliente encontrado.</p>';
+  return `<div class="tw"><table><tr><th>Cliente</th><th class="n">Compras</th><th class="n">Total</th><th>Última</th><th class="n">Fiado</th><th></th></tr>
+  ${lista.map(({c,vs,total,saldo,ult})=>`<tr><td>${esc(c.nome)}<br><span class="mut">${esc(c.tel)} ${esc(c.obs)}</span></td>
+   <td class="n">${vs.length}</td><td class="n">${R(total)}</td><td>${ult?ult.split('-').reverse().join('/'):'—'}</td>
+   <td class="n">${saldo>0.009?`<span class="tag low">${R(saldo)}</span>`:'—'}</td>
+   <td class="n" style="white-space:nowrap">
+     <button class="b s sm" onclick="cliOpen=cliOpen===${c.id}?null:${c.id};render()">Histórico</button>
+     <button class="b s sm" onclick="cliEdit=${c.id};render();scrollTo(0,0)">Editar</button>
+     <button class="b d sm" onclick="delCli(${c.id})">✕</button></td></tr>
+   ${cliOpen===c.id?`<tr><td colspan="6" style="background:#faf7f2">${vs.length?[...vs].sort((a,b)=>b.data.localeCompare(a.data)).map(v=>
+     `${v.data.split('-').reverse().join('/')} — ${v.itens.map(i=>i.qtd+'× '+esc(i.nome)).join(', ')} — <b>${R(v.total)}</b> (${esc(v.pagto)})`).join('<br>'):'<span class="mut">Sem compras ainda.</span>'}</td></tr>`:''}`).join('')}
+  </table></div>`;
+}
+function salvaCli(e){
+  e.preventDefault();
+  const nome=$('#c_nome').value.trim(),tel=$('#c_tel').value.trim(),obs=$('#c_obs').value.trim();
+  if(db.clientes.some(x=>ckey(x.nome)===ckey(nome)&&x.id!==cliEdit)){toast('Já existe um cliente com esse nome');return}
+  if(cliEdit){
+    const c=db.clientes.find(x=>x.id===cliEdit),antigo=c.nome;
+    db.vendas.forEach(v=>{if(ckey(v.cliente)===ckey(antigo))v.cliente=nome});
+    db.pagamentos.forEach(p=>{if(ckey(p.cliente)===ckey(antigo))p.cliente=nome});
+    Object.assign(c,{nome,tel,obs});cliEdit=null;
+  }else db.clientes.push({id:uid(),nome,tel,obs});
+  save();toast('Cliente salvo');render();
+}
+function delCli(id){
+  const c=db.clientes.find(x=>x.id===id),st=statsCli(c);
+  if(st.saldo>0.009&&!confirm(`${c.nome} ainda deve ${R(st.saldo)}. Excluir mesmo assim?`))return;
+  if(!confirm(`Excluir o cadastro de "${c.nome}"? As vendas continuam no histórico.`))return;
+  db.clientes=db.clientes.filter(x=>x.id!==id);save();render();
 }
 
 /* ---------- FIADO ---------- */
@@ -308,7 +377,7 @@ function restaura(f){
   r.onload=()=>{try{const d=JSON.parse(r.result);
     if(!Array.isArray(d.produtos)||!Array.isArray(d.vendas))throw 0;
     if(!confirm('Substituir todos os dados atuais pelo backup?'))return;
-    d.movs=d.movs||[];d.pagamentos=d.pagamentos||[];d.seq=d.seq||Date.now();db=d;save();toast('Backup restaurado');go('painel')}
+    db=norm(d);save();toast('Backup restaurado');go('painel')}
     catch(e){toast('Arquivo inválido')}};
   r.readAsText(f);
 }
