@@ -72,7 +72,63 @@ button.sm{padding:5px 11px;font-size:13px;border-radius:8px}
 p.mut{margin:4px 0}
 #toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,10px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;border-left:3px solid var(--gold);box-shadow:0 8px 30px rgba(0,0,0,.25);z-index:40;max-width:90vw}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+input[type=search]{-webkit-appearance:none}
+details.fold>summary{font-family:var(--serif);font-size:23px;font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;user-select:none}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::after{content:'+';color:var(--gold-d);font-size:26px;line-height:1}
+details.fold[open]>summary::after{content:'−'}
+details.fold[open]>summary{margin-bottom:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.tile{position:relative;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;display:flex;flex-direction:column;gap:6px;align-items:flex-start;transition:.15s;font:inherit;color:var(--ink)}
+.tile:hover{border-color:var(--gold);box-shadow:var(--sh)}
+.tile:active{transform:scale(.98)}
+.tile b{font-family:var(--serif);font-size:19px;line-height:1.1;padding-right:24px}
+.tile .pr{font-weight:700;color:var(--gold-d)}
+.tile small{color:var(--mut);font-size:12px}
+.tile .qty{position:absolute;top:8px;right:8px;background:var(--gold);color:#fff;border-radius:99px;min-width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.citem{display:grid;grid-template-columns:1fr auto auto auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.ci-n small{display:block;color:var(--mut);font-size:12px}
+.ci-q{display:flex;align-items:center;gap:8px}
+.ci-q button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:19px;cursor:pointer;line-height:1;color:var(--ink)}
+.ci-q button:active{background:var(--gold-l)}
+.ci-q span{min-width:20px;text-align:center;font-weight:600}
+.ci-t{font-weight:700;min-width:78px;text-align:right}
+.total{font-size:15px;color:var(--mut);margin:16px 0 12px}.total b{font-family:var(--serif);font-size:30px;color:var(--ink);margin-left:6px}
+button.big{width:100%;padding:14px;font-size:16px}
+.cartbar{display:none}
+.rt .ttl{font-weight:600}
+.mobonly{display:none}
+.mobsp{display:none}
 @media(max-width:760px){
+ .rt,.rt tbody,.rt tr,.rt td{display:block;width:100%}
+ .rt tr:first-child{display:none}
+ .rt tr{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+ .rt td{border:0!important;padding:3px 0!important;text-align:left!important;background:none!important}
+ .rt td.dsk{display:none}
+ .rt td.ttl{font-size:16px;padding-bottom:6px!important}
+ .rt .ttl .mut{font-weight:400;font-size:13px}
+ .rt.g2 tr{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}
+ .rt.g2 tr:first-child{display:none}
+ .row>input.right{margin-left:0!important;max-width:none!important;width:100%}
+ .rt.g2 td.ttl,.rt.g2 td.act{grid-column:1/-1}
+ .rt td[data-l]{display:flex;justify-content:space-between;align-items:center;gap:12px}
+ .rt td[data-l]::before{content:attr(data-l);color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.08em;flex:none}
+ .rt td.itens{align-items:flex-start;text-align:right!important}
+ .rt td.act{display:flex;gap:8px;margin-top:8px!important;padding-top:12px!important;border-top:1px solid var(--line)!important}
+ .rt td.act button{flex:1;padding:10px 6px;min-height:40px}
+ input,select,textarea{font-size:16px}
+ button.sm{min-height:38px}
+ .chips{flex-wrap:nowrap;overflow-x:auto;margin-left:-4px;margin-right:-4px;padding:2px 4px 6px;scrollbar-width:none}
+ .chips button{flex:none;padding:8px 16px}
+ .tiles{grid-template-columns:1fr 1fr}
+ .citem{grid-template-columns:1fr auto;grid-template-areas:"n x" "q t";gap:8px 12px}
+ .ci-n{grid-area:n}.ci-x{grid-area:x}.ci-q{grid-area:q}.ci-t{grid-area:t}
+ .cartbar{display:flex;justify-content:space-between;align-items:center;position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:25;background:var(--ink);color:#fff;padding:13px 16px;border-radius:14px;border:1px solid var(--gold);box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:14px}
+ .cartbar b{color:var(--gold-l)}
+ .mobonly{display:inline}
+ .mobsp{display:block;height:64px}
+ details.fold>summary{font-size:21px}
+
  header{height:56px;padding:0 14px}
  .b1{font-size:21px}.b2{font-size:8px}
  #st{display:none}
@@ -261,7 +317,7 @@ let editId=null;
 function produtos(){
   const p=editId?prod(editId):null;
   return `
-  <div class="card"><h2>${p?'Editar produto':'Novo produto'}</h2>
+  <details class="card fold" ${p||innerWidth>760?'open':''}><summary>${p?'Editar produto':'Novo produto'}</summary>
   <form onsubmit="salvaProd(event)">
   <div class="grid">
     <div><label>Nome</label><input id="f_nome" required value="${esc(p?.nome)}"></div>
@@ -273,16 +329,16 @@ function produtos(){
     ${p?'':`<div><label>Estoque inicial</label><input id="f_est" inputmode="numeric" value="0"></div>`}
     <div><label>Estoque mínimo</label><input id="f_min" inputmode="numeric" value="${p?p.minimo:2}"></div>
     <div class="row"><button class="b">${p?'Salvar':'Adicionar'}</button>${p?'<button type="button" class="b s" onclick="editId=null;render()">Cancelar</button>':''}</div>
-  </div></form></div>
+  </div></form></details>
   <div class="card"><h2>Produtos (${db.produtos.length})</h2>
   <div class="chips">${[['','Todos'],...GEN].map(([k,n])=>`<button class="${fGen===k?'on':''}" onclick="fGen='${k}';render()">${n} <small>${db.produtos.filter(p=>!k||p.genero===k).length}</small></button>`).join('')}${db.produtos.some(p=>!GEN.some(x=>x[0]===p.genero))?`<button class="${fGen==='nd'?'on':''}" onclick="fGen='nd';render()">Sem gênero <small>${db.produtos.filter(p=>!GEN.some(x=>x[0]===p.genero)).length}</small></button>`:''}</div>
-  <div class="tw"><table>
+  <div class="tw"><table class="rt g2">
   <tr><th>Produto</th><th class="n">Custo</th><th class="n">Preço</th><th class="n">Margem</th><th class="n">Estoque</th><th></th></tr>
   ${db.produtos.filter(p=>!fGen||(fGen==='nd'?!GEN.some(x=>x[0]===p.genero):p.genero===fGen)).sort((a,b)=>a.nome.localeCompare(b.nome)).map(p=>{const m=p.preco?((p.preco-p.custo)/p.preco*100):0;return `<tr>
-    <td>${esc(p.nome)} ${tagGen(p.genero)}<br><span class="mut">${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''}</span></td>
-    <td class="n">${R(p.custo)}</td><td class="n">${R(p.preco)}</td><td class="n">${m.toFixed(0)}%</td>
-    <td class="n"><span class="tag ${p.estoque<=p.minimo?'low':'ok'}">${p.estoque}</span></td>
-    <td class="n" style="white-space:nowrap">
+    <td class="ttl">${esc(p.nome)} ${tagGen(p.genero)}<br><span class="mut">${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''}</span></td>
+    <td class="n" data-l="Custo">${R(p.custo)}</td><td class="n" data-l="Preço">${R(p.preco)}</td><td class="n" data-l="Margem">${m.toFixed(0)}%</td>
+    <td class="n" data-l="Estoque"><span class="tag ${p.estoque<=p.minimo?'low':'ok'}">${p.estoque}</span></td>
+    <td class="n act">
       <button class="b s sm" onclick="entrada(${p.id})">+ Entrada</button>
       <button class="b s sm" onclick="editId=${p.id};render();scrollTo(0,0)">Editar</button>
       <button class="b d sm" onclick="delProd(${p.id})">✕</button></td></tr>`}).join('')||'<tr><td colspan="6" class="mut">Nenhum produto cadastrado.</td></tr>'}
@@ -315,43 +371,62 @@ function delProd(id){
 }
 
 /* ---------- NOVA VENDA ---------- */
+let vGen='',vQ='';
+let vf={cli:'',pg:'Pix',desc:'0',data:''};
+const PAGTOS=['Pix','Fiado','Dinheiro','Cartão de crédito','Cartão de débito','Outro'];
+function tilesHtml(){
+  const q=ckey(vQ);
+  const lista=db.produtos.filter(p=>p.estoque>0&&(!vGen||p.genero===vGen)&&(!q||ckey(p.nome+' '+p.marca).includes(q)))
+    .sort((a,b)=>a.nome.localeCompare(b.nome));
+  if(!lista.length)return '<p class="mut" style="grid-column:1/-1">Nenhum perfume encontrado.</p>';
+  return lista.map(p=>{const no=(cart.find(i=>i.pid===p.id)||{}).qtd||0;
+    return `<button class="tile" onclick="addCart(${p.id})">${no?`<span class="qty">${no}</span>`:''}<b>${esc(p.nome)}</b>${tagGen(p.genero)}<span class="pr">${R(p.preco)}</span><small>${p.estoque-no} em estoque</small></button>`}).join('');
+}
 function venda(){
-  const disp=db.produtos.filter(p=>p.estoque>0);
+  const temEstoque=db.produtos.some(p=>p.estoque>0);
   const sub=cart.reduce((s,i)=>s+i.preco*i.qtd,0);
+  const nItens=cart.reduce((s,i)=>s+i.qtd,0);
+  const tot=Math.max(0,sub-num(vf.desc));
   return `
   <div class="card"><h2>Nova venda</h2>
-  ${disp.length?`<div class="grid">
-    <div style="grid-column:span 2"><label>Produto</label><select id="v_p">${optsProd(disp)}</select></div>
-    <div><label>Qtd</label><input id="v_q" inputmode="numeric" value="1"></div>
-    <div><button class="b" onclick="addCart()">Adicionar</button></div></div>`
+  ${temEstoque?`<div class="chips">${[['','Todos'],...GEN].map(([k,n])=>`<button class="${vGen===k?'on':''}" onclick="vGen='${k}';render()">${n}</button>`).join('')}</div>
+    <input type="search" placeholder="Buscar perfume…" value="${esc(vQ)}" oninput="vQ=this.value;document.getElementById('tiles').innerHTML=tilesHtml()" style="margin-bottom:12px">
+    <div class="tiles" id="tiles">${tilesHtml()}</div>`
   :'<p class="mut">Nenhum produto com estoque. Cadastre produtos ou registre entrada.</p>'}
   </div>
-  <div class="card"><h2>Carrinho</h2>
-  ${cart.length?`<div class="tw"><table><tr><th>Produto</th><th class="n">Qtd</th><th class="n">Unit.</th><th class="n">Subtotal</th><th></th></tr>
-  ${cart.map((i,x)=>`<tr><td>${esc(i.nome)}</td><td class="n">${i.qtd}</td><td class="n">${R(i.preco)}</td><td class="n">${R(i.preco*i.qtd)}</td><td class="n"><button class="b d sm" onclick="cart.splice(${x},1);render()">✕</button></td></tr>`).join('')}
-  </table></div>
-  <div class="grid" style="margin-top:12px">
-    <div><label>Cliente</label><input id="v_cli" list="dl_cli" autocomplete="off"><datalist id="dl_cli">${db.clientes.map(c=>`<option value="${esc(c.nome)}">`).join('')}</datalist></div>
-    <div><label>Pagamento</label><select id="v_pg"><option>Pix</option><option>Fiado</option><option>Dinheiro</option><option>Cartão de crédito</option><option>Cartão de débito</option><option>Outro</option></select></div>
-    <div><label>Desconto (R$)</label><input id="v_desc" inputmode="decimal" value="0" oninput="totalVenda()"></div>
-    <div><label>Data</label><input id="v_data" type="date" value="${hoje()}"></div>
+  <div class="card" id="cart"><h2>Carrinho</h2>
+  ${cart.length?`${cart.map((i,x)=>`<div class="citem"><div class="ci-n"><b>${esc(i.nome)}</b><small>${R(i.preco)} cada</small></div>
+    <div class="ci-q"><button onclick="qtd(${x},-1)" aria-label="menos">−</button><span>${i.qtd}</span><button onclick="qtd(${x},1)" aria-label="mais">+</button></div>
+    <div class="ci-t">${R(i.preco*i.qtd)}</div>
+    <button class="b d sm ci-x" onclick="cart.splice(${x},1);render()" aria-label="remover">✕</button></div>`).join('')}
+  <div class="grid" style="margin-top:16px">
+    <div><label>Cliente</label><input id="v_cli" list="dl_cli" autocomplete="off" value="${esc(vf.cli)}" oninput="vf.cli=this.value"><datalist id="dl_cli">${db.clientes.map(c=>`<option value="${esc(c.nome)}">`).join('')}</datalist></div>
+    <div><label>Pagamento</label><select id="v_pg" onchange="vf.pg=this.value">${PAGTOS.map(x=>`<option ${vf.pg===x?'selected':''}>${x}</option>`).join('')}</select></div>
+    <div><label>Desconto (R$)</label><input id="v_desc" inputmode="decimal" value="${esc(vf.desc)}" oninput="vf.desc=this.value;totalVenda()"></div>
+    <div><label>Data</label><input id="v_data" type="date" value="${vf.data||hoje()}" onchange="vf.data=this.value"></div>
   </div>
-  <p style="font-size:18px">Total: <b id="v_tot">${R(sub)}</b></p>
-  <button class="b" onclick="fechaVenda()">Finalizar venda</button>`
-  :'<p class="mut">Carrinho vazio.</p>'}</div>`;
+  <p class="total">Total <b id="v_tot">${R(tot)}</b></p>
+  <button class="b big" onclick="fechaVenda()">Finalizar venda</button>`
+  :'<p class="mut">Toque nos perfumes acima para montar a venda.</p>'}</div>
+  ${cart.length?`<div class="cartbar" onclick="document.getElementById('cart').scrollIntoView({behavior:'smooth'})"><span>${nItens} ${nItens>1?'itens':'item'} · <b>${R(sub)}</b></span><span>Ver carrinho ›</span></div><div class="mobsp"></div>`:''}`;
 }
-function addCart(){
-  const p=prod(+$('#v_p').value),q=Math.round(num($('#v_q').value));
-  if(!p||q<1)return;
-  const ja=cart.find(i=>i.pid===p.id);
-  const tot=(ja?ja.qtd:0)+q;
+function addCart(id){
+  const p=prod(id);if(!p)return;
+  const ja=cart.find(i=>i.pid===id),tot=(ja?ja.qtd:0)+1;
   if(tot>p.estoque){toast(`Só há ${p.estoque} em estoque`);return}
-  if(ja)ja.qtd=tot;else cart.push({pid:p.id,nome:p.nome+(p.ml?` ${p.ml}ml`:''),preco:p.preco,qtd:q});
+  if(ja)ja.qtd=tot;else cart.push({pid:id,nome:p.nome+(p.ml?` ${p.ml}ml`:''),preco:p.preco,qtd:1});
+  render();
+}
+function qtd(x,d){
+  const i=cart[x],p=prod(i.pid),n=i.qtd+d;
+  if(n<1)cart.splice(x,1);
+  else if(p&&n>p.estoque){toast(`Só há ${p.estoque} em estoque`);return}
+  else i.qtd=n;
   render();
 }
 function totalVenda(){
   const sub=cart.reduce((s,i)=>s+i.preco*i.qtd,0);
-  $('#v_tot').textContent=R(Math.max(0,sub-num($('#v_desc').value)));
+  $('#v_tot').textContent=R(Math.max(0,sub-num(vf.desc)));
 }
 function fechaVenda(){
   const sub=cart.reduce((s,i)=>s+i.preco*i.qtd,0);
@@ -366,18 +441,18 @@ function fechaVenda(){
   if(nomeCli&&!db.clientes.some(c=>ckey(c.nome)===ckey(nomeCli)))db.clientes.push({id:uid(),nome:nomeCli,tel:'',obs:''});
   db.vendas.push({id:uid(),data:$('#v_data').value||hoje(),cliente:ex_nome(nomeCli),pagto:$('#v_pg').value,
     itens,desconto:desc,total:sub-desc,lucro:sub-desc-custo,fiado:$('#v_pg').value==='Fiado'});
-  cart=[];save();toast('Venda registrada ✓');go('vendas');
+  cart=[];vf={cli:'',pg:'Pix',desc:'0',data:''};save();toast('Venda registrada ✓');go('vendas');
 }
 
 /* ---------- HISTÓRICO ---------- */
 function vendas(){
   const vs=[...db.vendas].sort((a,b)=>b.data.localeCompare(a.data)||b.id-a.id);
-  return `<div class="card"><h2>Vendas (${vs.length})</h2><div class="tw"><table>
+  return `<div class="card"><h2>Vendas (${vs.length})</h2><div class="tw"><table class="rt">
   <tr><th>Data</th><th>Cliente</th><th>Itens</th><th>Pgto</th><th class="n">Total</th><th class="n">Lucro</th><th></th></tr>
-  ${vs.map(v=>`<tr><td>${v.data.split('-').reverse().join('/')}</td><td>${esc(v.cliente)||'—'}</td>
-    <td>${v.itens.map(i=>`${i.qtd}× ${esc(i.nome)}`).join('<br>')}</td><td>${esc(v.pagto)}${v.fiado?' <span class="tag low">a receber</span>':''}</td>
-    <td class="n">${R(v.total)}</td><td class="n">${R(v.lucro)}</td>
-    <td class="n"><button class="b d sm" onclick="estorna(${v.id})">Estornar</button></td></tr>`).join('')||'<tr><td colspan="7" class="mut">Nenhuma venda ainda.</td></tr>'}
+  ${vs.map(v=>`<tr><td class="ttl">${v.data.split('-').reverse().join('/')} <span class="mut mobonly">· ${esc(v.cliente)||'sem cliente'}</span></td><td class="dsk">${esc(v.cliente)||'—'}</td>
+    <td data-l="Itens" class="itens">${v.itens.map(i=>`${i.qtd}× ${esc(i.nome)}`).join('<br>')}</td><td data-l="Pagamento">${esc(v.pagto)}${v.fiado?' <span class="tag low">a receber</span>':''}</td>
+    <td class="n" data-l="Total"><b>${R(v.total)}</b></td><td class="n" data-l="Lucro">${R(v.lucro)}</td>
+    <td class="n act"><button class="b d sm" onclick="estorna(${v.id})">Estornar</button></td></tr>`).join('')||'<tr><td colspan="7" class="mut">Nenhuma venda ainda.</td></tr>'}
   </table></div></div>`;
 }
 function estorna(id){
@@ -403,24 +478,24 @@ function filtraCli(){
 }
 function clientes(){
   const c=cliEdit?db.clientes.find(x=>x.id===cliEdit):null;
-  return `<div class="card"><h2>${c?'Editar cliente':'Novo cliente'}</h2>
+  return `<details class="card fold" ${c||innerWidth>760?'open':''}><summary>${c?'Editar cliente':'Novo cliente'}</summary>
   <form onsubmit="salvaCli(event)"><div class="grid">
     <div><label>Nome</label><input id="c_nome" required value="${esc(c?.nome)}"></div>
     <div><label>Telefone / WhatsApp</label><input id="c_tel" inputmode="tel" value="${esc(c?.tel)}"></div>
     <div><label>Observações</label><input id="c_obs" placeholder="ex.: gosta de amadeirados" value="${esc(c?.obs)}"></div>
     <div class="row"><button class="b">${c?'Salvar':'Adicionar'}</button>${c?'<button type="button" class="b s" onclick="cliEdit=null;render()">Cancelar</button>':''}</div>
-  </div></form></div>
+  </div></form></details>
   <div class="card"><div class="row"><h2 style="margin:0">Clientes (${db.clientes.length})</h2>
     <input placeholder="Buscar nome ou telefone" value="${esc(cliQ)}" oninput="cliQ=this.value;$('#cli_lista').innerHTML=listaCli(filtraCli())" style="max-width:240px" class="right"></div>
   <div id="cli_lista">${listaCli(filtraCli())}</div></div>`;
 }
 function listaCli(lista){
   if(!lista.length)return '<p class="mut">Nenhum cliente encontrado.</p>';
-  return `<div class="tw"><table><tr><th>Cliente</th><th class="n">Compras</th><th class="n">Total</th><th>Última</th><th class="n">Fiado</th><th></th></tr>
-  ${lista.map(({c,vs,total,saldo,ult})=>`<tr><td>${esc(c.nome)}<br><span class="mut">${esc(c.tel)} ${esc(c.obs)}</span></td>
-   <td class="n">${vs.length}</td><td class="n">${R(total)}</td><td>${ult?ult.split('-').reverse().join('/'):'—'}</td>
-   <td class="n">${saldo>0.009?`<span class="tag low">${R(saldo)}</span>`:'—'}</td>
-   <td class="n" style="white-space:nowrap">
+  return `<div class="tw"><table class="rt g2"><tr><th>Cliente</th><th class="n">Compras</th><th class="n">Total</th><th>Última</th><th class="n">Fiado</th><th></th></tr>
+  ${lista.map(({c,vs,total,saldo,ult})=>`<tr><td class="ttl">${esc(c.nome)}<br><span class="mut" style="font-weight:400">${esc(c.tel)} ${esc(c.obs)}</span></td>
+   <td class="n" data-l="Compras">${vs.length}</td><td class="n" data-l="Total">${R(total)}</td><td data-l="Última">${ult?ult.split('-').reverse().join('/'):'—'}</td>
+   <td class="n" data-l="Fiado">${saldo>0.009?`<span class="tag low">${R(saldo)}</span>`:'—'}</td>
+   <td class="n act">
      <button class="b s sm" onclick="cliOpen=cliOpen===${c.id}?null:${c.id};render()">Histórico</button>
      <button class="b s sm" onclick="cliEdit=${c.id};render();scrollTo(0,0)">Editar</button>
      <button class="b d sm" onclick="delCli(${c.id})">✕</button></td></tr>
@@ -462,7 +537,7 @@ function fiado(){
   const total=aberto.reduce((s,c)=>s+c.saldo,0);
   return `<div class="kpis"><div class="kpi"><small>Total a receber</small><b>${R(total)}</b></div>
     <div class="kpi"><small>Clientes devendo</small><b>${aberto.length}</b></div></div>
-  <div class="card"><h2>Mensagem de cobrança</h2>
+  <details class="card fold" ${cfgOpen?'open':''} ontoggle="cfgOpen=this.open"><summary>Mensagem de cobrança</summary>
     <label>Chave Pix (entra no lugar de {pix})</label>
     <input value="${esc(db.config.pix)}" placeholder="CPF, e-mail, telefone ou chave aleatória" onchange="db.config.pix=this.value.trim();save();toast('Chave Pix salva');document.getElementById('msg_prev').textContent=exemploCobranca()">
     <label style="margin-top:14px">Texto (use *negrito* do WhatsApp e os campos abaixo)</label>
@@ -470,7 +545,7 @@ function fiado(){
     <p class="mut" style="font-size:12px;margin:6px 0 0">Campos: <b>{nome}</b> primeiro nome · <b>{nome_completo}</b> · <b>{saldo}</b> total devido · <b>{compras}</b> lista do que falta pagar · <b>{pix}</b> sua chave (a linha some se não houver chave)</p>
     <label style="margin-top:14px">Como vai aparecer</label>
     <div id="msg_prev" class="prev">${esc(exemploCobranca())}</div>
-    <div class="row" style="margin-top:12px"><button class="b s sm" onclick="restauraMsg()">Restaurar texto padrão</button></div></div>
+    <div class="row" style="margin-top:12px"><button class="b s sm" onclick="restauraMsg()">Restaurar texto padrão</button></div></details>
   ${cs.map(c=>`<div class="card"><div class="row"><h2 style="margin:0">${esc(c.nome)}</h2>
     <span class="tag ${c.saldo>0.009?'low':'ok'}">${c.saldo>0.009?'deve '+R(c.saldo):c.saldo<-0.009?'crédito '+R(-c.saldo):'quitado'}</span>
     <span class="right mut">Comprou ${R(c.vendido)} · Pagou ${R(c.pago)}</span></div>
@@ -488,6 +563,7 @@ function fiado(){
     <button class="b sm" onclick="recebe('${esc(c.nome).replace(/'/g,'&#39;')}')">Registrar pagamento</button></div></div>`).join('')
     ||'<div class="card"><p class="mut">Nenhuma venda fiado ainda. Na tela Nova venda, escolha o pagamento "Fiado".</p></div>'}`;
 }
+let cfgOpen=false;
 const cobrancaDe=n=>(db.clientes.find(c=>ckey(c.nome)===ckey(n))||{}).cobrado||'';
 function foneWa(t){
   let d=String(t||'').replace(/\D/g,'');
@@ -561,7 +637,7 @@ function delPgto(id){
 /* ---------- BACKUP ---------- */
 function dados(){
   return `<div class="card"><h2>Backup e exportação</h2>
-  <p class="mut">Os dados ficam salvos <b>somente neste navegador/aparelho</b>. Faça backup com frequência e guarde o arquivo (ex.: Google Drive).</p>
+  <p class="mut">Seus dados ficam salvos na nuvem e aparecem em todos os aparelhos em que você entrar. Mesmo assim, baixe um backup de vez em quando e guarde o arquivo (ex.: Google Drive).</p>
   <div class="row">
     <button class="b" onclick="baixa('json')">Baixar backup (.json)</button>
     <button class="b s" onclick="baixa('vendas')">Vendas (.csv)</button>
