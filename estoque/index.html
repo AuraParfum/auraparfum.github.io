@@ -78,6 +78,15 @@ details.fold>summary::-webkit-details-marker{display:none}
 details.fold>summary::after{content:'+';color:var(--gold-d);font-size:26px;line-height:1}
 details.fold[open]>summary::after{content:'−'}
 details.fold[open]>summary{margin-bottom:14px}
+.thumb{width:46px;height:46px;flex:none;border-radius:10px;background:#f3ede3;border:1px solid var(--line);color:#b9aa8f;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}
+.thumb svg{width:24px;height:24px}
+.thumb img,.timg img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb.big{width:72px;height:72px;cursor:default}
+.pn{display:flex;gap:12px;align-items:center}
+.timg{width:100%;height:112px;border-radius:9px;background:#f3ede3;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#b9aa8f;margin-bottom:2px}
+.timg svg{width:34px;height:34px}
+.filebtn{cursor:pointer;display:inline-block;margin:0!important;padding:8px 14px;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)!important}
+.filebtn:hover{border-color:var(--gold)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
 .tile{position:relative;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;display:flex;flex-direction:column;gap:6px;align-items:flex-start;transition:.15s;font:inherit;color:var(--ink)}
 .tile:hover{border-color:var(--gold);box-shadow:var(--sh)}
@@ -312,6 +321,45 @@ function painel(){
   ${topL.length?`<table>${topL.map(([n,q])=>`<tr><td>${esc(n)}</td><td class="n">${q} un.</td></tr>`).join('')}</table>`:'<p class="mut">Sem vendas neste mês ainda.</p>'}</div>`;
 }
 
+/* ---------- FOTOS ---------- */
+const ICO_FOTO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v3H9z"/><path d="M8 6h8l1 4v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9z"/></svg>';
+let pend=null,rmFoto=false;   // foto escolhida no formulário (ainda não enviada) / pedido de remover
+async function comprime(file,max=900){
+  const bmp=await createImageBitmap(file);
+  const k=Math.min(1,max/Math.max(bmp.width,bmp.height));
+  const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  return new Promise(r=>c.toBlob(r,'image/jpeg',.82));
+}
+async function sobeFoto(blob){
+  const path=`${user.id}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
+  const {error}=await sb.storage.from('produtos').upload(path,blob,{contentType:'image/jpeg',cacheControl:'31536000'});
+  if(error)throw error;
+  return {foto:sb.storage.from('produtos').getPublicUrl(path).data.publicUrl,fotoPath:path};
+}
+async function apagaFoto(path){if(path){try{await sb.storage.from('produtos').remove([path])}catch(e){}}}
+async function escolheFoto(file){
+  if(!file)return;
+  try{pend=await comprime(file);rmFoto=false;
+    const im=document.getElementById('f_prev');im.innerHTML=`<img src="${URL.createObjectURL(pend)}" alt="">`;
+  }catch(e){toast('Não consegui ler essa imagem')}
+}
+function removeFotoForm(){pend=null;rmFoto=true;document.getElementById('f_prev').innerHTML=ICO_FOTO}
+function trocaFoto(id){   // toque na miniatura: escolhe e já envia
+  const i=document.createElement('input');i.type='file';i.accept='image/*';
+  i.onchange=async()=>{
+    const p=prod(id);if(!i.files[0]||!p)return;
+    toast('Enviando foto…');
+    try{const blob=await comprime(i.files[0]),antigo=p.fotoPath,n=await sobeFoto(blob);
+      Object.assign(p,n);save();render();apagaFoto(antigo);toast('Foto salva ✓');
+    }catch(e){toast('Não consegui enviar a foto. Tente de novo.')}
+  };
+  i.click();
+}
+const thumb=p=>`<div class="thumb" onclick="trocaFoto(${p.id})" title="Trocar foto">${p.foto?`<img src="${esc(p.foto)}" loading="lazy" alt="">`:ICO_FOTO}</div>`;
+function editaProd(id){editId=id;pend=null;rmFoto=false;render();scrollTo(0,0)}
+function cancelaProd(){editId=null;pend=null;rmFoto=false;render()}
+
 /* ---------- PRODUTOS ---------- */
 let editId=null;
 function produtos(){
@@ -322,37 +370,50 @@ function produtos(){
   <div class="grid">
     <div><label>Nome</label><input id="f_nome" required value="${esc(p?.nome)}"></div>
     <div><label>Marca / inspiração</label><input id="f_marca" value="${esc(p?.marca)}"></div>
+    <div style="grid-column:1/-1"><label>Foto</label><div class="row">
+      <div class="thumb big" id="f_prev">${p?.foto?`<img src="${esc(p.foto)}" alt="">`:ICO_FOTO}</div>
+      <label class="filebtn">Escolher foto<input type="file" accept="image/*" hidden onchange="escolheFoto(this.files[0])"></label>
+      ${p?.foto?'<button type="button" class="b d sm" onclick="removeFotoForm()">Remover foto</button>':''}</div></div>
     <div><label>Gênero</label><select id="f_gen" required><option value="">Selecione…</option>${GEN.map(([k,n])=>`<option value="${k}" ${p?.genero===k?'selected':''}>${n}</option>`).join('')}</select></div>
     <div><label>Tamanho (ml)</label><input id="f_ml" inputmode="decimal" value="${esc(p?.ml)}"></div>
     <div><label>Custo (R$)</label><input id="f_custo" inputmode="decimal" required value="${p?p.custo:''}"></div>
     <div><label>Preço de venda (R$)</label><input id="f_preco" inputmode="decimal" required value="${p?p.preco:''}"></div>
     ${p?'':`<div><label>Estoque inicial</label><input id="f_est" inputmode="numeric" value="0"></div>`}
     <div><label>Estoque mínimo</label><input id="f_min" inputmode="numeric" value="${p?p.minimo:2}"></div>
-    <div class="row"><button class="b">${p?'Salvar':'Adicionar'}</button>${p?'<button type="button" class="b s" onclick="editId=null;render()">Cancelar</button>':''}</div>
+    <div class="row"><button class="b">${p?'Salvar':'Adicionar'}</button>${p?'<button type="button" class="b s" onclick="cancelaProd()">Cancelar</button>':''}</div>
   </div></form></details>
   <div class="card"><h2>Produtos (${db.produtos.length})</h2>
   <div class="chips">${[['','Todos'],...GEN].map(([k,n])=>`<button class="${fGen===k?'on':''}" onclick="fGen='${k}';render()">${n} <small>${db.produtos.filter(p=>!k||p.genero===k).length}</small></button>`).join('')}${db.produtos.some(p=>!GEN.some(x=>x[0]===p.genero))?`<button class="${fGen==='nd'?'on':''}" onclick="fGen='nd';render()">Sem gênero <small>${db.produtos.filter(p=>!GEN.some(x=>x[0]===p.genero)).length}</small></button>`:''}</div>
   <div class="tw"><table class="rt g2">
   <tr><th>Produto</th><th class="n">Custo</th><th class="n">Preço</th><th class="n">Margem</th><th class="n">Estoque</th><th></th></tr>
   ${db.produtos.filter(p=>!fGen||(fGen==='nd'?!GEN.some(x=>x[0]===p.genero):p.genero===fGen)).sort((a,b)=>a.nome.localeCompare(b.nome)).map(p=>{const m=p.preco?((p.preco-p.custo)/p.preco*100):0;return `<tr>
-    <td class="ttl">${esc(p.nome)} ${tagGen(p.genero)}<br><span class="mut">${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''}</span></td>
+    <td class="ttl"><div class="pn">${thumb(p)}<div>${esc(p.nome)} ${tagGen(p.genero)}<br><span class="mut">${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''}</span></div></div></td>
     <td class="n" data-l="Custo">${R(p.custo)}</td><td class="n" data-l="Preço">${R(p.preco)}</td><td class="n" data-l="Margem">${m.toFixed(0)}%</td>
     <td class="n" data-l="Estoque"><span class="tag ${p.estoque<=p.minimo?'low':'ok'}">${p.estoque}</span></td>
     <td class="n act">
       <button class="b s sm" onclick="entrada(${p.id})">+ Entrada</button>
-      <button class="b s sm" onclick="editId=${p.id};render();scrollTo(0,0)">Editar</button>
+      <button class="b s sm" onclick="editaProd(${p.id})">Editar</button>
       <button class="b d sm" onclick="delProd(${p.id})">✕</button></td></tr>`}).join('')||'<tr><td colspan="6" class="mut">Nenhum produto cadastrado.</td></tr>'}
   </table></div></div>`;
 }
-function salvaProd(e){
+async function salvaProd(e){
   e.preventDefault();
   const d={nome:$('#f_nome').value.trim(),marca:$('#f_marca').value.trim(),genero:$('#f_gen').value,ml:$('#f_ml').value.trim(),
     custo:num($('#f_custo').value),preco:num($('#f_preco').value),minimo:Math.round(num($('#f_min').value))};
-  if(editId){Object.assign(prod(editId),d);editId=null}
+  let antigo='';
+  const ex=editId?prod(editId):null;
+  if(pend){
+    toast('Enviando foto…');
+    try{Object.assign(d,await sobeFoto(pend));antigo=ex?ex.fotoPath:''}
+    catch(err){toast('Produto salvo, mas a foto não foi enviada. Tente pelo toque na miniatura.')}
+  }else if(rmFoto&&ex){antigo=ex.fotoPath;d.foto='';d.fotoPath=''}
+  if(ex){Object.assign(ex,d);editId=null}
   else{const est=Math.max(0,Math.round(num($('#f_est').value)));
     const id=uid();db.produtos.push({id,...d,estoque:est});
     if(est)db.movs.push({id:uid(),data:hoje(),pid:id,qtd:est,tipo:'entrada'})}
+  pend=null;rmFoto=false;
   save();toast('Produto salvo');render();
+  apagaFoto(antigo);
 }
 function entrada(id){
   const p=prod(id);
@@ -368,6 +429,7 @@ function delProd(id){
   const p=prod(id);
   if(!confirm(`Excluir "${p.nome}"? O histórico de vendas é mantido.`))return;
   db.produtos=db.produtos.filter(x=>x.id!==id);save();render();
+  apagaFoto(p.fotoPath);
 }
 
 /* ---------- NOVA VENDA ---------- */
@@ -379,8 +441,9 @@ function tilesHtml(){
   const lista=db.produtos.filter(p=>p.estoque>0&&(!vGen||p.genero===vGen)&&(!q||ckey(p.nome+' '+p.marca).includes(q)))
     .sort((a,b)=>a.nome.localeCompare(b.nome));
   if(!lista.length)return '<p class="mut" style="grid-column:1/-1">Nenhum perfume encontrado.</p>';
+  const temFoto=db.produtos.some(p=>p.foto);
   return lista.map(p=>{const no=(cart.find(i=>i.pid===p.id)||{}).qtd||0;
-    return `<button class="tile" onclick="addCart(${p.id})">${no?`<span class="qty">${no}</span>`:''}<b>${esc(p.nome)}</b>${tagGen(p.genero)}<span class="pr">${R(p.preco)}</span><small>${p.estoque-no} em estoque</small></button>`}).join('');
+    return `<button class="tile" onclick="addCart(${p.id})">${no?`<span class="qty">${no}</span>`:''}${temFoto?`<span class="timg">${p.foto?`<img src="${esc(p.foto)}" loading="lazy" alt="">`:ICO_FOTO}</span>`:''}<b>${esc(p.nome)}</b>${tagGen(p.genero)}<span class="pr">${R(p.preco)}</span><small>${p.estoque-no} em estoque</small></button>`}).join('');
 }
 function venda(){
   const temEstoque=db.produtos.some(p=>p.estoque>0);
