@@ -52,6 +52,7 @@ button.s{background:#fff;color:var(--ink);border:1px solid var(--line);box-shado
 button.s:hover{border-color:var(--gold);background:#fffdf8;filter:none}
 button.d{background:#fff;color:var(--red);border:1px solid var(--line);box-shadow:none;font-weight:500}
 button.d:hover{background:var(--red-bg);border-color:#f0c7c1;filter:none}
+button.wa{background:linear-gradient(180deg,#2fd06c,#1ea652);box-shadow:0 2px 8px rgba(30,166,82,.3)}
 button.sm{padding:5px 11px;font-size:13px;border-radius:8px}
 .tag{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:#eee}
 .low{background:var(--red-bg);color:var(--red)}.ok{background:var(--green-bg);color:var(--green)}
@@ -98,10 +99,10 @@ let cart=[];
 
 function load(){
   try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.produtos){return norm(d)}}catch(e){}
-  return {produtos:[],vendas:[],movs:[],pagamentos:[],clientes:[],seq:1};
+  return {produtos:[],vendas:[],movs:[],pagamentos:[],clientes:[],config:{pix:''},seq:1};
 }
 function norm(d){
-  d.pagamentos=d.pagamentos||[];d.clientes=d.clientes||[];d.movs=d.movs||[];d.seq=d.seq||Date.now();
+  d.pagamentos=d.pagamentos||[];d.clientes=d.clientes||[];d.config=d.config||{pix:''};d.movs=d.movs||[];d.seq=d.seq||Date.now();
   const k=n=>String(n||'').trim().toLowerCase();
   [...d.vendas.map(v=>v.cliente),...d.pagamentos.map(p=>p.cliente)].forEach(n=>{
     if(k(n)&&!d.clientes.some(c=>k(c.nome)===k(n)))d.clientes.push({id:d.seq++,nome:String(n).trim(),tel:'',obs:''})});
@@ -435,9 +436,13 @@ function fiado(){
   const total=aberto.reduce((s,c)=>s+c.saldo,0);
   return `<div class="kpis"><div class="kpi"><small>Total a receber</small><b>${R(total)}</b></div>
     <div class="kpi"><small>Clientes devendo</small><b>${aberto.length}</b></div></div>
+  <div class="card"><label>Chave Pix para as cobranças (aparece na mensagem do WhatsApp)</label>
+    <input value="${esc(db.config.pix)}" placeholder="CPF, e-mail, telefone ou chave aleatória" onchange="db.config.pix=this.value.trim();save();toast('Chave Pix salva')"></div>
   ${cs.map(c=>`<div class="card"><div class="row"><h2 style="margin:0">${esc(c.nome)}</h2>
     <span class="tag ${c.saldo>0.009?'low':'ok'}">${c.saldo>0.009?'deve '+R(c.saldo):c.saldo<-0.009?'crédito '+R(-c.saldo):'quitado'}</span>
     <span class="right mut">Comprou ${R(c.vendido)} · Pagou ${R(c.pago)}</span></div>
+    ${c.saldo>0.009?`<div class="row" style="margin-top:10px"><button class="b wa sm" onclick="cobrar('${esc(c.nome).replace(/'/g,'&#39;')}')">Cobrar no WhatsApp</button>
+      ${cobrancaDe(c.nome)?`<span class="mut" style="font-size:13px">última cobrança: ${cobrancaDe(c.nome).split('-').reverse().join('/')}</span>`:''}</div>`:''}
     <div class="tw"><table style="margin-top:8px">
     ${[...c.vendas.map(v=>({d:v.data,t:'Compra: '+v.itens.map(i=>i.qtd+'× '+esc(i.nome)).join(', '),v:v.total,c:1})),
        ...c.pgtos.map(p=>({d:p.data,t:'Pagamento ('+esc(p.forma)+')',v:p.valor,id:p.id}))]
@@ -449,6 +454,46 @@ function fiado(){
     <select id="fm_${esc(ckey(c.nome)).replace(/ /g,'_')}" style="max-width:160px"><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select>
     <button class="b sm" onclick="recebe('${esc(c.nome).replace(/'/g,'&#39;')}')">Registrar pagamento</button></div></div>`).join('')
     ||'<div class="card"><p class="mut">Nenhuma venda fiado ainda. Na tela Nova venda, escolha o pagamento "Fiado".</p></div>'}`;
+}
+const cobrancaDe=n=>(db.clientes.find(c=>ckey(c.nome)===ckey(n))||{}).cobrado||'';
+function foneWa(t){
+  let d=String(t||'').replace(/\D/g,'');
+  if(d.startsWith('00'))d=d.slice(2);
+  if(d.length===10||d.length===11)d='55'+d;
+  return d.length>=12&&d.length<=13?d:'';
+}
+function emAberto(c){ // abate os pagamentos das compras mais antigas primeiro
+  let pago=c.pago;const out=[];
+  [...c.vendas].sort((a,b)=>a.data.localeCompare(b.data)||a.id-b.id).forEach(v=>{
+    const abate=Math.min(pago,v.total);pago-=abate;
+    const resta=+(v.total-abate).toFixed(2);
+    if(resta>0.009)out.push({v,resta});
+  });
+  return out;
+}
+function cobrar(nome){
+  const c=devedores().find(x=>ckey(x.nome)===ckey(nome));
+  if(!c||c.saldo<=0.009){toast('Este cliente não tem saldo em aberto');return}
+  const cad=db.clientes.find(x=>ckey(x.nome)===ckey(nome));
+  let fone=foneWa(cad&&cad.tel);
+  if(!fone){
+    const t=prompt(`Qual o WhatsApp de ${c.nome}? (com DDD, ex.: 41 99999-0000)`,cad?cad.tel:'');
+    if(t===null)return;
+    fone=foneWa(t);
+    if(!fone){toast('Número inválido: use DDD + número');return}
+    if(cad)cad.tel=t.trim();else db.clientes.push({id:uid(),nome:c.nome,tel:t.trim(),obs:''});
+    save();
+  }
+  const linhas=emAberto(c).map(({v,resta})=>{
+    const it=v.itens.map(i=>i.qtd>1?`${i.qtd}× ${i.nome}`:i.nome).join(', ');
+    const parc=resta<v.total-0.009?` (restam ${R(resta)} de ${R(v.total)})`:` — ${R(resta)}`;
+    return `• ${v.data.split('-').reverse().join('/')}: ${it}${parc}`;
+  }).join('\n');
+  const pix=db.config.pix?`\n\nVocê pode pagar via Pix: ${db.config.pix}`:'';
+  const msg=`Olá, ${c.nome.split(' ')[0]}! Tudo bem? 😊\nAqui é da Aura Parfum. Passando para lembrar do seu saldo em aberto: *${R(c.saldo)}*.\n\n${linhas}${pix}\n\nSe já pagou, é só me avisar que eu atualizo por aqui. Obrigada!`;
+  window.open(`https://wa.me/${fone}?text=${encodeURIComponent(msg)}`,'_blank','noopener');
+  const cl=db.clientes.find(x=>ckey(x.nome)===ckey(nome));
+  if(cl){cl.cobrado=hoje();save();render()}
 }
 function recebe(nome){
   const k=ckey(nome).replace(/ /g,'_');
