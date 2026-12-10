@@ -182,7 +182,7 @@ function norm(d){
     if(k(n)&&!d.clientes.some(c=>k(c.nome)===k(n)))d.clientes.push({id:d.seq++,nome:String(n).trim(),tel:'',obs:''})});
   return d;
 }
-function save(){localStorage.setItem(KEY,JSON.stringify(db));if(user){dirty=true;push()}}
+function save(){localStorage.setItem(KEY,JSON.stringify(db));if(user){localStorage.setItem(KEY+'_p','1');dirty=true;push()}}
 
 /* ---------- NUVEM (Supabase) ---------- */
 const SB_URL='https://jkwyrctpegznkqnzdrpf.supabase.co';
@@ -201,10 +201,10 @@ async function pull(init){
     if(e2)throw e2;ver=1;dirty=false;return;
   }
   const nuvem=data.data&&data.data.produtos?data.data:vazio();
-  if(init&&temDados(db)&&JSON.stringify(norm(JSON.parse(JSON.stringify(nuvem))))!==JSON.stringify(db)){
-    baixa('json');toast('Dados deste aparelho eram diferentes: baixei uma cópia e usei os da nuvem');
+  if(init&&localStorage.getItem(KEY+'_p')&&temDados(db)&&JSON.stringify(norm(JSON.parse(JSON.stringify(nuvem))))!==JSON.stringify(db)){
+    baixa('json');toast('Havia alterações não enviadas neste aparelho: baixei uma cópia e usei os dados da nuvem');
   }
-  db=norm(nuvem);ver=data.version;dirty=false;
+  db=norm(nuvem);ver=data.version;dirty=false;localStorage.removeItem(KEY+'_p');
   localStorage.setItem(KEY,JSON.stringify(db));
 }
 async function push(){
@@ -222,7 +222,7 @@ async function push(){
       toast('Outro aparelho alterou os dados. Atualizei a tela; refaça sua última ação se ela não aparecer.');
       setSt('✓ Sincronizado');
     }else{
-      ver=data[0].version;dirty=JSON.stringify(db)!==snap;again=dirty;setSt('✓ Sincronizado');
+      ver=data[0].version;dirty=JSON.stringify(db)!==snap;again=dirty;if(!dirty)localStorage.removeItem(KEY+'_p');setSt('✓ Sincronizado');
     }
   }catch(e){setSt('⚠ Sem conexão: alterações pendentes')}
   pushing=false;if(again)push();
