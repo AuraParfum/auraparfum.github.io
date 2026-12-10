@@ -6,26 +6,34 @@
 <meta name="robots" content="noindex">
 <title>Aura Parfum · Entrar</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap">
 <style>
+:root{--gold:#b08d3c;--gold-d:#8f6f25;--gold-l:#e9d9ae;--ink:#1f1a17;--mut:#7d7269;--line:#ebe4d9;--serif:"Cormorant Garamond","Playfair Display",Georgia,"Times New Roman",serif}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#faf7f2;color:#2a2420;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:15px}
-.box{width:100%;max-width:380px;margin:18px;background:#fff;border:1px solid #e8e0d5;border-radius:12px;padding:28px}
-h1{margin:0 0 4px;text-align:center;font-size:20px;font-weight:600;letter-spacing:.1em;color:#a8812f}
-p.sub{margin:0 0 20px;text-align:center;color:#7a6f66;font-size:13px}
-label{display:block;margin:12px 0 3px;font-size:12px;color:#7a6f66}
-input{width:100%;font:inherit;padding:10px 12px;border:1px solid #e8e0d5;border-radius:6px}
-.row{display:flex;gap:8px;margin-top:18px}
-button{flex:1;font:inherit;padding:10px;border-radius:6px;cursor:pointer;border:1px solid #e8e0d5;background:#fff;color:#2a2420}
-button.p{background:#a8812f;border-color:#a8812f;color:#fff}
-button.p:hover{background:#c9a24d}
-#msg{min-height:20px;margin:14px 0 0;text-align:center;font-size:13px;color:#b3392f}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;
+ background:radial-gradient(900px 500px at 15% 0%,rgba(176,141,60,.22),transparent 60%),radial-gradient(700px 500px at 100% 100%,rgba(176,141,60,.15),transparent 60%),linear-gradient(160deg,#1f1a17,#2d2520)}
+.box{width:100%;max-width:400px;margin:20px;background:#fffdf9;border-radius:18px;padding:38px 34px 30px;box-shadow:0 30px 80px rgba(0,0,0,.45);border-top:3px solid var(--gold)}
+.brand{text-align:center;margin-bottom:26px}
+.b1{display:block;font-family:var(--serif);font-size:38px;font-weight:700;letter-spacing:.24em;color:var(--ink);padding-left:.24em}
+.b2{display:block;font-size:10px;letter-spacing:.6em;color:var(--gold-d);margin-top:6px;padding-left:.6em}
+.sub{margin:16px 0 0;color:var(--mut);font-size:13px}
+.sub:before,.sub:after{content:"";display:inline-block;width:28px;height:1px;background:var(--gold-l);vertical-align:middle;margin:0 10px}
+label{display:block;margin:16px 0 5px;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+input{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;transition:.15s}
+input:focus{outline:0;border-color:var(--gold);box-shadow:0 0 0 3px rgba(176,141,60,.18)}
+.row{display:flex;gap:10px;margin-top:24px}
+button{flex:1;font:inherit;padding:12px;border-radius:10px;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);transition:.15s}
+button:hover{border-color:var(--gold)}
+button.p{background:linear-gradient(180deg,#bf9a46,var(--gold-d));border:0;color:#fff;font-weight:600;letter-spacing:.03em;box-shadow:0 4px 14px rgba(143,111,37,.35)}
+button.p:hover{filter:brightness(1.07)}
+#msg{min-height:20px;margin:16px 0 0;text-align:center;font-size:13px;color:#b3392f}
 #msg.ok{color:#2f7d4f}
 </style>
 </head>
 <body>
 <div class="box">
-  <h1>AURA PARFUM</h1>
-  <p class="sub">Controle de estoque e vendas</p>
+  <div class="brand"><span class="b1">AURA</span><span class="b2">PARFUM</span><p class="sub">Estoque &amp; Vendas</p></div>
   <form id="f">
     <label for="email">E-mail</label>
     <input id="email" type="email" required autocomplete="username">
