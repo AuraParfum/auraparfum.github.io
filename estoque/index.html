@@ -40,6 +40,9 @@ tbody tr:hover td,table tr:hover td{background:#fbf8f3}
 tr:last-child td{border-bottom:0}
 td.n,th.n{text-align:right}
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+textarea{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;width:100%;resize:vertical;color:var(--ink);line-height:1.4}
+textarea:focus{outline:0;border-color:var(--gold);box-shadow:0 0 0 3px rgba(176,141,60,.18)}
+.prev{white-space:pre-wrap;background:#e7f7ec;border:1px solid #c9ead3;border-radius:12px;padding:12px 14px;font-size:14px}
 input,select{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;width:100%;transition:.15s;color:var(--ink)}
 input:focus,select:focus{outline:0;border-color:var(--gold);box-shadow:0 0 0 3px rgba(176,141,60,.18)}
 label{font-size:11px;color:var(--mut);display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:.08em}
@@ -436,8 +439,15 @@ function fiado(){
   const total=aberto.reduce((s,c)=>s+c.saldo,0);
   return `<div class="kpis"><div class="kpi"><small>Total a receber</small><b>${R(total)}</b></div>
     <div class="kpi"><small>Clientes devendo</small><b>${aberto.length}</b></div></div>
-  <div class="card"><label>Chave Pix para as cobranças (aparece na mensagem do WhatsApp)</label>
-    <input value="${esc(db.config.pix)}" placeholder="CPF, e-mail, telefone ou chave aleatória" onchange="db.config.pix=this.value.trim();save();toast('Chave Pix salva')"></div>
+  <div class="card"><h2>Mensagem de cobrança</h2>
+    <label>Chave Pix (entra no lugar de {pix})</label>
+    <input value="${esc(db.config.pix)}" placeholder="CPF, e-mail, telefone ou chave aleatória" onchange="db.config.pix=this.value.trim();save();toast('Chave Pix salva');document.getElementById('msg_prev').textContent=exemploCobranca()">
+    <label style="margin-top:14px">Texto (use *negrito* do WhatsApp e os campos abaixo)</label>
+    <textarea id="msg_tpl" rows="9" oninput="document.getElementById('msg_prev').textContent=exemploCobranca()" onchange="salvaMsg(this)">${esc(db.config.msg||MSG_PADRAO)}</textarea>
+    <p class="mut" style="font-size:12px;margin:6px 0 0">Campos: <b>{nome}</b> primeiro nome · <b>{nome_completo}</b> · <b>{saldo}</b> total devido · <b>{compras}</b> lista do que falta pagar · <b>{pix}</b> sua chave (a linha some se não houver chave)</p>
+    <label style="margin-top:14px">Como vai aparecer</label>
+    <div id="msg_prev" class="prev">${esc(exemploCobranca())}</div>
+    <div class="row" style="margin-top:12px"><button class="b s sm" onclick="restauraMsg()">Restaurar texto padrão</button></div></div>
   ${cs.map(c=>`<div class="card"><div class="row"><h2 style="margin:0">${esc(c.nome)}</h2>
     <span class="tag ${c.saldo>0.009?'low':'ok'}">${c.saldo>0.009?'deve '+R(c.saldo):c.saldo<-0.009?'crédito '+R(-c.saldo):'quitado'}</span>
     <span class="right mut">Comprou ${R(c.vendido)} · Pagou ${R(c.pago)}</span></div>
@@ -471,6 +481,30 @@ function emAberto(c){ // abate os pagamentos das compras mais antigas primeiro
   });
   return out;
 }
+const MSG_PADRAO='Olá, {nome}! Tudo bem? 😊\nAqui é da Aura Parfum. Passando para lembrar do seu saldo em aberto: *{saldo}*.\n\n{compras}\n\nVocê pode pagar via Pix: {pix}\n\nSe já pagou, é só me avisar que eu atualizo por aqui. Obrigada!';
+function montaMsg(c,tpl){
+  tpl=tpl||db.config.msg||MSG_PADRAO;
+  const compras=emAberto(c).map(({v,resta})=>{
+    const it=v.itens.map(i=>i.qtd>1?`${i.qtd}× ${i.nome}`:i.nome).join(', ');
+    const parc=resta<v.total-0.009?` (restam ${R(resta)} de ${R(v.total)})`:` — ${R(resta)}`;
+    return `• ${v.data.split('-').reverse().join('/')}: ${it}${parc}`;
+  }).join('\n');
+  const pix=db.config.pix||'';
+  const vals={nome:c.nome.split(' ')[0],nome_completo:c.nome,saldo:R(c.saldo),compras,pix};
+  return tpl.split('\n').filter(l=>pix||!l.includes('{pix}'))   // sem Pix cadastrado, some a linha do Pix
+    .join('\n').replace(/\{(\w+)\}/g,(m,k)=>k in vals?vals[k]:m).replace(/\n{3,}/g,'\n\n').trim();
+}
+function exemploCobranca(){
+  const c=devedores().find(x=>x.saldo>0.009);
+  if(c)return montaMsg(c,document.getElementById('msg_tpl')?.value||undefined);
+  const demo={nome:'Maria Silva',saldo:150,pago:0,vendas:[{id:1,data:hoje(),total:150,itens:[{qtd:1,nome:'Aurum Intense 100ml'}]}]};
+  return montaMsg(demo,document.getElementById('msg_tpl')?.value||undefined);
+}
+function salvaMsg(el){
+  const v=el.value.trim();
+  db.config.msg=(!v||v===MSG_PADRAO)?'':v;save();toast('Mensagem salva');
+}
+function restauraMsg(){db.config.msg='';save();render();toast('Mensagem padrão restaurada')}
 function cobrar(nome){
   const c=devedores().find(x=>ckey(x.nome)===ckey(nome));
   if(!c||c.saldo<=0.009){toast('Este cliente não tem saldo em aberto');return}
@@ -484,13 +518,7 @@ function cobrar(nome){
     if(cad)cad.tel=t.trim();else db.clientes.push({id:uid(),nome:c.nome,tel:t.trim(),obs:''});
     save();
   }
-  const linhas=emAberto(c).map(({v,resta})=>{
-    const it=v.itens.map(i=>i.qtd>1?`${i.qtd}× ${i.nome}`:i.nome).join(', ');
-    const parc=resta<v.total-0.009?` (restam ${R(resta)} de ${R(v.total)})`:` — ${R(resta)}`;
-    return `• ${v.data.split('-').reverse().join('/')}: ${it}${parc}`;
-  }).join('\n');
-  const pix=db.config.pix?`\n\nVocê pode pagar via Pix: ${db.config.pix}`:'';
-  const msg=`Olá, ${c.nome.split(' ')[0]}! Tudo bem? 😊\nAqui é da Aura Parfum. Passando para lembrar do seu saldo em aberto: *${R(c.saldo)}*.\n\n${linhas}${pix}\n\nSe já pagou, é só me avisar que eu atualizo por aqui. Obrigada!`;
+  const msg=montaMsg(c);
   window.open(`https://wa.me/${fone}?text=${encodeURIComponent(msg)}`,'_blank','noopener');
   const cl=db.clientes.find(x=>ckey(x.nome)===ckey(nome));
   if(cl){cl.cobrado=hoje();save();render()}
