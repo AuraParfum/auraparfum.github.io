@@ -59,8 +59,8 @@ let tab='painel';
 let cart=[];
 
 function load(){
-  try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.produtos)return d}catch(e){}
-  return {produtos:[],vendas:[],movs:[],seq:1};
+  try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.produtos){d.pagamentos=d.pagamentos||[];return d}}catch(e){}
+  return {produtos:[],vendas:[],movs:[],pagamentos:[],seq:1};
 }
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
 const $=s=>document.querySelector(s);
@@ -72,10 +72,10 @@ const prod=id=>db.produtos.find(p=>p.id===id);
 const hoje=()=>new Date().toISOString().slice(0,10);
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2200)}
 
-const TABS=[['painel','Painel'],['produtos','Produtos'],['venda','Nova venda'],['vendas','Vendas'],['dados','Backup']];
+const TABS=[['painel','Painel'],['produtos','Produtos'],['venda','Nova venda'],['vendas','Vendas'],['fiado','Fiado'],['dados','Backup']];
 function render(){
   $('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')">${n}</button>`).join('');
-  $('#app').innerHTML=({painel,produtos,venda,vendas,dados})[tab]();
+  $('#app').innerHTML=({painel,produtos,venda,vendas,fiado,dados})[tab]();
 }
 function go(t){tab=t;render()}
 
@@ -95,6 +95,7 @@ function painel(){
     <div class="kpi"><small>Faturamento do mês</small><b>${R(fat)}</b></div>
     <div class="kpi"><small>Lucro do mês</small><b>${R(lucro)}</b></div>
     <div class="kpi"><small>Vendas no mês</small><b>${vm.length}</b></div>
+    <div class="kpi"><small>A receber (fiado)</small><b>${R(devedores().reduce((s,c)=>s+Math.max(0,c.saldo),0))}</b></div>
     <div class="kpi"><small>Estoque (a custo)</small><b>${R(valorEst)}</b></div>
   </div>
   <div class="card"><h2>⚠ Estoque baixo</h2>
@@ -179,7 +180,7 @@ function venda(){
   </table></div>
   <div class="grid" style="margin-top:12px">
     <div><label>Cliente</label><input id="v_cli"></div>
-    <div><label>Pagamento</label><select id="v_pg"><option>Pix</option><option>Dinheiro</option><option>Cartão de crédito</option><option>Cartão de débito</option><option>Outro</option></select></div>
+    <div><label>Pagamento</label><select id="v_pg"><option>Pix</option><option>Fiado</option><option>Dinheiro</option><option>Cartão de crédito</option><option>Cartão de débito</option><option>Outro</option></select></div>
     <div><label>Desconto (R$)</label><input id="v_desc" inputmode="decimal" value="0" oninput="totalVenda()"></div>
     <div><label>Data</label><input id="v_data" type="date" value="${hoje()}"></div>
   </div>
@@ -202,6 +203,7 @@ function totalVenda(){
 }
 function fechaVenda(){
   const sub=cart.reduce((s,i)=>s+i.preco*i.qtd,0);
+  if($('#v_pg').value==='Fiado'&&!$('#v_cli').value.trim()){toast('Informe o cliente para vender fiado');return}
   const desc=Math.min(sub,Math.max(0,num($('#v_desc').value)));
   let custo=0;
   const itens=cart.map(i=>{const p=prod(i.pid);if(!p||p.estoque<i.qtd)return null;
@@ -209,7 +211,7 @@ function fechaVenda(){
   if(itens.includes(null)){toast('Estoque insuficiente, revise o carrinho');return}
   itens.forEach(i=>{prod(i.pid).estoque-=i.qtd});
   db.vendas.push({id:uid(),data:$('#v_data').value||hoje(),cliente:$('#v_cli').value.trim(),pagto:$('#v_pg').value,
-    itens,desconto:desc,total:sub-desc,lucro:sub-desc-custo});
+    itens,desconto:desc,total:sub-desc,lucro:sub-desc-custo,fiado:$('#v_pg').value==='Fiado'});
   cart=[];save();toast('Venda registrada ✓');go('vendas');
 }
 
@@ -219,7 +221,7 @@ function vendas(){
   return `<div class="card"><h2>Vendas (${vs.length})</h2><div class="tw"><table>
   <tr><th>Data</th><th>Cliente</th><th>Itens</th><th>Pgto</th><th class="n">Total</th><th class="n">Lucro</th><th></th></tr>
   ${vs.map(v=>`<tr><td>${v.data.split('-').reverse().join('/')}</td><td>${esc(v.cliente)||'—'}</td>
-    <td>${v.itens.map(i=>`${i.qtd}× ${esc(i.nome)}`).join('<br>')}</td><td>${esc(v.pagto)}</td>
+    <td>${v.itens.map(i=>`${i.qtd}× ${esc(i.nome)}`).join('<br>')}</td><td>${esc(v.pagto)}${v.fiado?' <span class="tag low">a receber</span>':''}</td>
     <td class="n">${R(v.total)}</td><td class="n">${R(v.lucro)}</td>
     <td class="n"><button class="b d sm" onclick="estorna(${v.id})">Estornar</button></td></tr>`).join('')||'<tr><td colspan="7" class="mut">Nenhuma venda ainda.</td></tr>'}
   </table></div></div>`;
@@ -229,6 +231,48 @@ function estorna(id){
   const v=db.vendas.find(x=>x.id===id);
   v.itens.forEach(i=>{const p=prod(i.pid);if(p)p.estoque+=i.qtd});
   db.vendas=db.vendas.filter(x=>x.id!==id);save();toast('Venda estornada');render();
+}
+
+/* ---------- FIADO ---------- */
+const ckey=n=>String(n||'').trim().toLowerCase();
+function devedores(){
+  const m={};
+  const get=n=>m[ckey(n)]||(m[ckey(n)]={nome:String(n).trim(),vendido:0,pago:0,vendas:[],pgtos:[]});
+  db.vendas.filter(v=>v.fiado).forEach(v=>{const c=get(v.cliente);c.vendido+=v.total;c.vendas.push(v)});
+  db.pagamentos.forEach(p=>{const c=get(p.cliente);c.pago+=p.valor;c.pgtos.push(p)});
+  return Object.values(m).map(c=>({...c,saldo:+(c.vendido-c.pago).toFixed(2)})).sort((a,b)=>b.saldo-a.saldo);
+}
+function fiado(){
+  const cs=devedores();
+  const aberto=cs.filter(c=>c.saldo>0.009);
+  const total=aberto.reduce((s,c)=>s+c.saldo,0);
+  return `<div class="kpis"><div class="kpi"><small>Total a receber</small><b>${R(total)}</b></div>
+    <div class="kpi"><small>Clientes devendo</small><b>${aberto.length}</b></div></div>
+  ${cs.map(c=>`<div class="card"><div class="row"><h2 style="margin:0">${esc(c.nome)}</h2>
+    <span class="tag ${c.saldo>0.009?'low':'ok'}">${c.saldo>0.009?'deve '+R(c.saldo):c.saldo<-0.009?'crédito '+R(-c.saldo):'quitado'}</span>
+    <span class="right mut">Comprou ${R(c.vendido)} · Pagou ${R(c.pago)}</span></div>
+    <div class="tw"><table style="margin-top:8px">
+    ${[...c.vendas.map(v=>({d:v.data,t:'Compra: '+v.itens.map(i=>i.qtd+'× '+esc(i.nome)).join(', '),v:v.total,c:1})),
+       ...c.pgtos.map(p=>({d:p.data,t:'Pagamento ('+esc(p.forma)+')',v:p.valor,id:p.id}))]
+      .sort((a,b)=>b.d.localeCompare(a.d)).map(x=>`<tr><td>${x.d.split('-').reverse().join('/')}</td><td>${x.t}</td>
+      <td class="n" style="color:${x.c?'var(--red)':'var(--green)'}">${x.c?'+':'−'}${R(x.v)}</td>
+      <td class="n">${x.id?`<button class="b d sm" onclick="delPgto(${x.id})">✕</button>`:''}</td></tr>`).join('')}
+    </table></div>
+    <div class="row" style="margin-top:10px"><input id="pg_${esc(ckey(c.nome)).replace(/ /g,'_')}" inputmode="decimal" placeholder="Valor recebido" style="max-width:150px" value="${c.saldo>0.009?c.saldo.toFixed(2).replace('.',','):''}">
+    <select id="fm_${esc(ckey(c.nome)).replace(/ /g,'_')}" style="max-width:160px"><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select>
+    <button class="b sm" onclick="recebe('${esc(c.nome).replace(/'/g,'&#39;')}')">Registrar pagamento</button></div></div>`).join('')
+    ||'<div class="card"><p class="mut">Nenhuma venda fiado ainda. Na tela Nova venda, escolha o pagamento "Fiado".</p></div>'}`;
+}
+function recebe(nome){
+  const k=ckey(nome).replace(/ /g,'_');
+  const v=num($('#pg_'+k).value);
+  if(v<=0){toast('Informe um valor');return}
+  db.pagamentos.push({id:uid(),data:hoje(),cliente:nome,valor:v,forma:$('#fm_'+k).value});
+  save();toast('Pagamento registrado ✓');render();
+}
+function delPgto(id){
+  if(!confirm('Remover este pagamento?'))return;
+  db.pagamentos=db.pagamentos.filter(p=>p.id!==id);save();render();
 }
 
 /* ---------- BACKUP ---------- */
@@ -264,7 +308,7 @@ function restaura(f){
   r.onload=()=>{try{const d=JSON.parse(r.result);
     if(!Array.isArray(d.produtos)||!Array.isArray(d.vendas))throw 0;
     if(!confirm('Substituir todos os dados atuais pelo backup?'))return;
-    d.movs=d.movs||[];d.seq=d.seq||Date.now();db=d;save();toast('Backup restaurado');go('painel')}
+    d.movs=d.movs||[];d.pagamentos=d.pagamentos||[];d.seq=d.seq||Date.now();db=d;save();toast('Backup restaurado');go('painel')}
     catch(e){toast('Arquivo inválido')}};
   r.readAsText(f);
 }
