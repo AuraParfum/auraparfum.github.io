@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Aura Parfum · Estoque & Vendas</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--bg:#faf7f2;--card:#fff;--ink:#2a2420;--mut:#7a6f66;--line:#e8e0d5;--gold:#a8812f;--gold2:#c9a24d;--red:#b3392f;--green:#2f7d4f}
 *{box-sizing:border-box}
@@ -40,13 +41,16 @@ button.sm{padding:4px 9px;font-size:13px}
 .right{margin-left:auto}
 .mut{color:var(--mut)}
 .hide{display:none}
+#st{font-size:12px;color:#d9d0c4}
+.login{max-width:360px;margin:40px auto}
+.login .row{margin-top:12px}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:.3s;pointer-events:none}
 #toast.on{opacity:1}
 </style>
 </head>
 <body>
 <header>
-  <h1>AURA PARFUM</h1>
+  <h1>AURA PARFUM</h1><span id="st"></span>
   <nav id="nav"></nav>
 </header>
 <main id="app"></main>
@@ -69,7 +73,100 @@ function norm(d){
     if(k(n)&&!d.clientes.some(c=>k(c.nome)===k(n)))d.clientes.push({id:d.seq++,nome:String(n).trim(),tel:'',obs:''})});
   return d;
 }
-function save(){localStorage.setItem(KEY,JSON.stringify(db))}
+function save(){localStorage.setItem(KEY,JSON.stringify(db));if(user){dirty=true;push()}}
+
+/* ---------- NUVEM (Supabase) ---------- */
+const SB_URL='https://jkwyrctpegznkqnzdrpf.supabase.co';
+const SB_KEY='sb_publishable_M80206-r1J_x3fTTmVIt0w__eqH2Ab9';
+const sb=window.supabase?supabase.createClient(SB_URL,SB_KEY):null;
+let user=null,ver=0,dirty=false,pushing=false,pendingRender=false;
+const setSt=t=>{const e=document.getElementById('st');if(e)e.textContent=t};
+const temDados=d=>d&&((d.produtos||[]).length||(d.vendas||[]).length||(d.clientes||[]).length);
+const vazio=()=>({produtos:[],vendas:[],movs:[],pagamentos:[],clientes:[],seq:1});
+
+async function pull(init){
+  const {data,error}=await sb.from('app_state').select('data,version').eq('user_id',user.id).maybeSingle();
+  if(error)throw error;
+  if(!data){
+    const {error:e2}=await sb.from('app_state').insert({user_id:user.id,data:db,version:1});
+    if(e2)throw e2;ver=1;dirty=false;return;
+  }
+  const nuvem=data.data&&data.data.produtos?data.data:vazio();
+  if(init&&temDados(db)&&JSON.stringify(norm(JSON.parse(JSON.stringify(nuvem))))!==JSON.stringify(db)){
+    baixa('json');toast('Dados deste aparelho eram diferentes: baixei uma cópia e usei os da nuvem');
+  }
+  db=norm(nuvem);ver=data.version;dirty=false;
+  localStorage.setItem(KEY,JSON.stringify(db));
+}
+async function push(){
+  if(pushing||!dirty||!user)return;
+  pushing=true;setSt('Salvando…');
+  let again=false;
+  try{
+    const snap=JSON.stringify(db);
+    const {data,error}=await sb.from('app_state')
+      .update({data:JSON.parse(snap),version:ver+1,updated_at:new Date().toISOString()})
+      .eq('user_id',user.id).eq('version',ver).select('version');
+    if(error)throw error;
+    if(!data.length){
+      await pull(false);render();
+      toast('Outro aparelho alterou os dados. Atualizei a tela; refaça sua última ação se ela não aparecer.');
+      setSt('✓ Sincronizado');
+    }else{
+      ver=data[0].version;dirty=JSON.stringify(db)!==snap;again=dirty;setSt('✓ Sincronizado');
+    }
+  }catch(e){setSt('⚠ Sem conexão: alterações pendentes')}
+  pushing=false;if(again)push();
+}
+function ouvir(){
+  sb.channel('app_state_'+user.id).on('postgres_changes',
+    {event:'UPDATE',schema:'public',table:'app_state',filter:'user_id=eq.'+user.id},p=>{
+      if(dirty||pushing||!p.new||p.new.version<=ver)return;
+      db=norm(p.new.data);ver=p.new.version;localStorage.setItem(KEY,JSON.stringify(db));
+      const a=document.activeElement;
+      if(a&&/INPUT|SELECT/.test(a.tagName))pendingRender=true;else render();
+      setSt('✓ Atualizado por outro aparelho');
+    }).subscribe();
+  addEventListener('online',push);
+  setInterval(push,15000);
+}
+function loginView(msg){
+  $('#nav').innerHTML='';setSt('');
+  $('#app').innerHTML=`<div class="card login"><h2>Entrar</h2>
+    <form onsubmit="entrar(event)">
+    <label>E-mail</label><input id="l_email" type="email" required autocomplete="username">
+    <label style="margin-top:10px">Senha</label><input id="l_senha" type="password" minlength="6" required autocomplete="current-password">
+    <div class="row"><button class="b">Entrar</button><button type="button" class="b s" onclick="criarConta()">Criar conta</button></div>
+    </form><p class="mut" id="l_msg">${esc(msg||'')}</p></div>`;
+}
+async function entrar(e){
+  e.preventDefault();
+  const {error}=await sb.auth.signInWithPassword({email:$('#l_email').value.trim(),password:$('#l_senha').value});
+  if(error)return loginView(error.message==='Invalid login credentials'?'E-mail ou senha incorretos.':error.message);
+  boot();
+}
+async function criarConta(){
+  const email=$('#l_email').value.trim(),password=$('#l_senha').value;
+  if(!email||password.length<6){$('#l_msg').textContent='Informe e-mail e uma senha de 6+ caracteres.';return}
+  const {data,error}=await sb.auth.signUp({email,password});
+  if(error)return loginView(error.message);
+  if(data.session)boot();else loginView('Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre.');
+}
+async function sair(){
+  await sb.auth.signOut();localStorage.removeItem(KEY);location.reload();
+}
+async function boot(){
+  if(!sb){$('#app').innerHTML='<div class="card"><p>Não consegui carregar a biblioteca de sincronização. Verifique a internet e recarregue.</p></div>';return}
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session)return loginView();
+  user=session.user;
+  try{await pull(true)}catch(e){
+    user=null;
+    $('#app').innerHTML='<div class="card"><p>Sem conexão com a nuvem. Conecte-se à internet para abrir o app.</p><button class="b" onclick="boot()">Tentar de novo</button></div>';
+    return;
+  }
+  setSt('✓ Sincronizado');render();ouvir();
+}
 const $=s=>document.querySelector(s);
 const R=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -81,7 +178,8 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');setT
 
 const TABS=[['painel','Painel'],['produtos','Produtos'],['venda','Nova venda'],['vendas','Vendas'],['clientes','Clientes'],['fiado','Fiado'],['dados','Backup']];
 function render(){
-  $('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')">${n}</button>`).join('');
+  pendingRender=false;
+  $('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')">${n}</button>`).join('')+'<button onclick="sair()">Sair</button>';
   $('#app').innerHTML=({painel,produtos,venda,vendas,clientes,fiado,dados})[tab]();
 }
 function go(t){tab=t;render()}
@@ -381,7 +479,7 @@ function restaura(f){
     catch(e){toast('Arquivo inválido')}};
   r.readAsText(f);
 }
-render();
+boot();
 </script>
 </body>
 </html>
