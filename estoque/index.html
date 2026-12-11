@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Aura">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#1f1a17">
 <title>Aura Parfum · Estoque & Vendas</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -169,7 +176,9 @@ button.big{width:100%;padding:14px;font-size:16px}
 <script>
 const KEY='auraparfum_estoque_v1';
 let db=load();
-let tab='painel';
+const TAB_OK=['painel','produtos','venda','encomendas','vendas','clientes','fiado','dados'];
+let tab=TAB_OK.includes(location.hash.slice(1))?location.hash.slice(1):'painel';
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TAB_OK.includes(h)&&h!==tab&&typeof render==='function')go(h)});
 let cart=[];
 
 function load(){
@@ -279,7 +288,7 @@ function render(){
   $('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg><span>${n}</span></button>`).join('');
   $('#app').innerHTML=({painel,produtos,venda,encomendas,vendas,clientes,fiado,dados})[tab]();
 }
-function go(t){tab=t;render()}
+function go(t){tab=t;render();if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t)}
 
 /* ---------- GÊNERO ---------- */
 const GEN=[['masculino','Masculino'],['feminino','Feminino'],['unissex','Unissex']];
