@@ -142,7 +142,8 @@ button.big{width:100%;padding:14px;font-size:16px}
  .b1{font-size:21px}.b2{font-size:8px}
  #st{display:none}
  nav{position:fixed;left:0;right:0;bottom:0;margin:0;gap:0;background:#1f1a17;border-top:2px solid var(--gold);padding:4px 4px calc(4px + env(safe-area-inset-bottom));z-index:30;justify-content:space-around}
- nav button{flex:1;flex-direction:column;gap:2px;padding:7px 2px;font-size:10px;border-radius:8px;min-width:0}
+ nav button{flex:1;flex-direction:column;gap:2px;padding:7px 0;font-size:9px;border-radius:8px;min-width:0;letter-spacing:-.1px}
+ .chips button{padding:6px 10px;font-size:12.5px}
  nav button svg{width:21px;height:21px}
  nav button.on{box-shadow:none}
  main{padding:16px 12px 96px}
@@ -176,7 +177,7 @@ function load(){
   return {produtos:[],vendas:[],movs:[],pagamentos:[],clientes:[],config:{pix:''},seq:1};
 }
 function norm(d){
-  d.pagamentos=d.pagamentos||[];d.clientes=d.clientes||[];d.config=d.config||{pix:''};d.movs=d.movs||[];d.seq=d.seq||Date.now();
+  d.pagamentos=d.pagamentos||[];d.encomendas=d.encomendas||[];d.clientes=d.clientes||[];d.config=d.config||{pix:''};d.movs=d.movs||[];d.seq=d.seq||Date.now();
   const k=n=>String(n||'').trim().toLowerCase();
   [...d.vendas.map(v=>v.cliente),...d.pagamentos.map(p=>p.cliente)].forEach(n=>{
     if(k(n)&&!d.clientes.some(c=>k(c.nome)===k(n)))d.clientes.push({id:d.seq++,nome:String(n).trim(),tel:'',obs:''})});
@@ -268,14 +269,15 @@ painel:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width=
 produtos:'<path d="M9 3h6v3H9z"/><path d="M8 6h8l1 4v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9z"/>',
 venda:'<path d="M6 7h12l1 13H5z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
 vendas:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+encomendas:'<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
 clientes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3.2-6 6.5-6s6 2 6.5 6"/><path d="M16 5a3.5 3.5 0 0 1 0 6.5M18 14c2 .6 3.3 2.4 3.5 6"/>',
 fiado:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 dados:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'};
-const TABS=[['painel','Painel'],['produtos','Produtos'],['venda','Vender'],['vendas','Vendas'],['clientes','Clientes'],['fiado','Fiado'],['dados','Backup']];
+const TABS=[['painel','Painel'],['produtos','Produtos'],['venda','Vender'],['encomendas','Encomendas'],['vendas','Vendas'],['clientes','Clientes'],['fiado','Fiado'],['dados','Backup']];
 function render(){
   pendingRender=false;
   $('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg><span>${n}</span></button>`).join('');
-  $('#app').innerHTML=({painel,produtos,venda,vendas,clientes,fiado,dados})[tab]();
+  $('#app').innerHTML=({painel,produtos,venda,encomendas,vendas,clientes,fiado,dados})[tab]();
 }
 function go(t){tab=t;render()}
 
@@ -504,7 +506,80 @@ function fechaVenda(){
   if(nomeCli&&!db.clientes.some(c=>ckey(c.nome)===ckey(nomeCli)))db.clientes.push({id:uid(),nome:nomeCli,tel:'',obs:''});
   db.vendas.push({id:uid(),data:$('#v_data').value||hoje(),cliente:ex_nome(nomeCli),pagto:$('#v_pg').value,
     itens,desconto:desc,total:sub-desc,lucro:sub-desc-custo,fiado:$('#v_pg').value==='Fiado'});
+  const enc=db.encomendas.find(e=>e.id===vf.enc&&e.status!=='entregue');
+  if(enc&&ckey(enc.cliente)===ckey(nomeCli)&&itens.some(i=>i.pid===enc.pid)){enc.status='entregue';enc.entregue=hoje()}
   cart=[];vf={cli:'',pg:'Pix',desc:'0',data:''};save();toast('Venda registrada ✓');go('vendas');
+}
+
+/* ---------- ENCOMENDAS ---------- */
+const E_ST=[['pendente','Pendentes'],['avisado','Avisados'],['entregue','Entregues']];
+let eSt='pendente';
+const nomeEnc=e=>{const p=e.pid?prod(e.pid):null;return p?p.nome+(p.ml?` ${p.ml}ml`:''):(e.item||'(sem descrição)')};
+const chegou=e=>{const p=e.pid?prod(e.pid):null;return !!p&&e.status!=='entregue'&&p.estoque>=e.qtd};
+function encomendas(){
+  const cont=k=>db.encomendas.filter(e=>e.status===k).length;
+  const lista=db.encomendas.filter(e=>e.status===eSt).sort((a,b)=>(a.data||'').localeCompare(b.data||'')||a.id-b.id);
+  const chega=db.encomendas.filter(chegou).length;
+  return `<details class="card fold" ${innerWidth>760?'open':''}><summary>Nova encomenda</summary>
+  <form onsubmit="salvaEnc(event)"><div class="grid">
+    <div><label>Cliente</label><input id="e_cli" list="dl_cli_e" autocomplete="off" required><datalist id="dl_cli_e">${db.clientes.map(c=>`<option value="${esc(c.nome)}">`).join('')}</datalist></div>
+    <div><label>Perfume</label><select id="e_prod" onchange="$('#e_item_w').style.display=this.value?'none':''"><option value="">Outro (digitar)</option>${optsProd(db.produtos)}</select></div>
+    <div id="e_item_w"><label>Qual perfume?</label><input id="e_item" placeholder="ex.: Inspirado em Sauvage 100ml"></div>
+    <div><label>Quantidade</label><input id="e_qtd" type="number" min="1" value="1" inputmode="numeric"></div>
+    <div><label>Observações</label><input id="e_obs" placeholder="ex.: quer para presente"></div>
+    <div class="row"><button class="b">Adicionar</button></div>
+  </div></form></details>
+  <div class="card"><h2>Encomendas</h2>
+  ${chega?`<p style="margin:0 0 12px"><span class="tag ok">${chega} já ${chega>1?'estão':'está'} em estoque</span> <span class="mut">— é hora de avisar o cliente.</span></p>`:''}
+  <div class="chips">${E_ST.map(([k,n])=>`<button class="${eSt===k?'on':''}" onclick="eSt='${k}';render()">${n} (${cont(k)})</button>`).join('')}</div>
+  ${lista.length?`<div class="tw"><table class="rt g2"><tr><th>Cliente</th><th>Perfume</th><th class="n">Qtd</th><th>Pedido em</th><th></th></tr>
+  ${lista.map(e=>`<tr><td class="ttl">${esc(e.cliente)}${e.obs?`<br><span class="mut" style="font-weight:400">${esc(e.obs)}</span>`:''}</td>
+   <td data-l="Perfume">${esc(nomeEnc(e))}${chegou(e)?' <span class="tag ok">em estoque</span>':''}</td>
+   <td class="n" data-l="Qtd">${e.qtd}</td>
+   <td data-l="Pedido em">${(e.data||'').split('-').reverse().join('/')}${e.avisado?`<br><span class="mut">avisado ${e.avisado.split('-').reverse().join('/')}</span>`:''}${e.entregue?`<br><span class="mut">entregue ${e.entregue.split('-').reverse().join('/')}</span>`:''}</td>
+   <td class="n act">${e.status!=='entregue'?`${chegou(e)?`<button class="b sm" onclick="vendeEnc(${e.id})">Vender</button>`:''}
+     <button class="b s sm" onclick="avisaEnc(${e.id})">Avisar</button>
+     <button class="b s sm" onclick="entregaEnc(${e.id})">Entregue</button>`
+     :`<button class="b s sm" onclick="reabreEnc(${e.id})">Reabrir</button>`}
+     <button class="b d sm" onclick="delEnc(${e.id})">✕</button></td></tr>`).join('')}
+  </table></div>`:'<p class="mut">Nenhuma encomenda nesta lista.</p>'}</div>`;
+}
+function salvaEnc(ev){
+  ev.preventDefault();
+  const nome=$('#e_cli').value.trim(),pid=+$('#e_prod').value||0,item=$('#e_item').value.trim(),qtd=Math.max(1,parseInt($('#e_qtd').value)||1);
+  if(!pid&&!item){toast('Escolha o perfume ou digite qual é');return}
+  if(!db.clientes.some(c=>ckey(c.nome)===ckey(nome)))db.clientes.push({id:uid(),nome,tel:'',obs:''});
+  db.encomendas.push({id:uid(),cliente:ex_nome(nome),pid:pid||null,item:pid?'':item,qtd,obs:$('#e_obs').value.trim(),data:hoje(),status:'pendente'});
+  eSt='pendente';save();toast('Encomenda registrada ✓');render();
+}
+function avisaEnc(id){
+  const e=db.encomendas.find(x=>x.id===id);if(!e)return;
+  const cad=db.clientes.find(x=>ckey(x.nome)===ckey(e.cliente));
+  let fone=foneWa(cad&&cad.tel);
+  if(!fone){
+    const t=prompt(`Qual o WhatsApp de ${e.cliente}? (com DDD, ex.: 41 99999-0000)`,cad?cad.tel:'');
+    if(t===null)return;
+    fone=foneWa(t);
+    if(!fone){toast('Número inválido: use DDD + número');return}
+    if(cad)cad.tel=t.trim();else db.clientes.push({id:uid(),nome:e.cliente,tel:t.trim(),obs:''});
+  }
+  const pn=e.cliente.replace(/\d+/g,'').trim().split(' ')[0]||e.cliente;
+  const msg=`Olá, ${pn}! Tudo bem? 😊\nAqui é da Aura Parfum. Chegou o perfume que você encomendou: *${e.qtd>1?e.qtd+'× ':''}${nomeEnc(e)}* ✨\nQuer que eu separe para você?`;
+  window.open(`https://wa.me/${fone}?text=${encodeURIComponent(msg)}`,'_blank','noopener');
+  e.status='avisado';e.avisado=hoje();save();render();
+}
+function vendeEnc(id){
+  const e=db.encomendas.find(x=>x.id===id),p=e&&e.pid?prod(e.pid):null;
+  if(!p||p.estoque<e.qtd){toast('Sem estoque suficiente');return}
+  cart=[{pid:p.id,nome:p.nome+(p.ml?` ${p.ml}ml`:''),preco:p.preco,qtd:e.qtd}];
+  vf={cli:e.cliente,pg:'Pix',desc:'0',data:'',enc:e.id};go('venda');
+}
+function entregaEnc(id){const e=db.encomendas.find(x=>x.id===id);e.status='entregue';e.entregue=hoje();save();render()}
+function reabreEnc(id){const e=db.encomendas.find(x=>x.id===id);e.status='pendente';delete e.entregue;save();render()}
+function delEnc(id){
+  const e=db.encomendas.find(x=>x.id===id);
+  if(!confirm(`Excluir a encomenda de ${e.cliente}?`))return;
+  db.encomendas=db.encomendas.filter(x=>x.id!==id);save();render();
 }
 
 /* ---------- HISTÓRICO ---------- */
