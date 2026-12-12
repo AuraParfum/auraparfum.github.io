@@ -3286,7 +3286,7 @@ function cardEquipe(){
   if(dono!==user.id)return `<div class="card"><h2>Acesso compartilhado</h2><p class="mut">Você está usando o estoque compartilhado da Aura Parfum. Tudo o que você e o dono fazem aparece para os dois em tempo real.</p></div>`;
   setTimeout(carregaEquipe,0);
   return `<div class="card"><h2>Acesso compartilhado</h2>
-  <p class="mut">Para outra pessoa usar o mesmo estoque, vendas, clientes e encomendas: ela cria uma conta na tela de login (<b>Criar conta</b>), confirma o e-mail e você libera aqui.</p>
+  <p class="mut">Para outra pessoa usar o mesmo estoque, vendas, clientes e encomendas: a conta dela precisa ser criada antes no painel do Supabase (Authentication → Users → Add user, com “Auto Confirm User” marcado). Depois é só liberar o e-mail dela aqui.</p>
   <div id="equipe_l">${listaEquipe()}</div>
   <form onsubmit="convida(event)" class="row" style="margin-top:10px"><input id="eq_email" type="email" required placeholder="e-mail da pessoa" style="max-width:280px"><button class="b">Liberar acesso</button></form></div>`;
 }

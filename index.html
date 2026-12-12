@@ -41,7 +41,6 @@ button.p:hover{filter:brightness(1.07)}
     <input id="senha" type="password" minlength="6" required autocomplete="current-password">
     <div class="row">
       <button class="p" type="submit">Entrar</button>
-      <button type="button" id="criar">Criar conta</button>
     </div>
   </form>
   <p id="msg"></p>
@@ -61,16 +60,6 @@ $('#f').addEventListener('submit',async e=>{
   if(error)return msg(error.message==='Invalid login credentials'?'E-mail ou senha incorretos.':
     error.message==='Email not confirmed'?'Confirme seu e-mail pelo link que enviamos antes de entrar.':error.message);
   location.replace(APP);
-});
-$('#criar').addEventListener('click',async()=>{
-  if(!sb)return;
-  const email=$('#email').value.trim(),password=$('#senha').value;
-  if(!email||password.length<6)return msg('Informe e-mail e uma senha de 6 ou mais caracteres.');
-  msg('Criando conta…',true);
-  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.href}});
-  if(error)return msg(error.message);
-  if(data.session)location.replace(APP);
-  else msg('Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre.',true);
 });
 </script>
 </body>
