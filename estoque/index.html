@@ -593,6 +593,13 @@ function encomendas(){
     <div><label>Observações</label><input id="e_obs" placeholder="ex.: quer para presente"></div>
     <div class="row"><button class="b">Adicionar</button></div>
   </div><p class="mut" style="margin:8px 0 0">Se o cliente já tem pedido em aberto, o perfume entra nesse mesmo pedido.</p></form></details>
+  <details class="card fold" ${encCfgOpen?'open':''} ontoggle="encCfgOpen=this.open"><summary>Mensagem de aviso</summary>
+    <label>Texto enviado pelo WhatsApp (use *negrito* e os campos abaixo)</label>
+    <textarea id="menc_tpl" rows="6" oninput="document.getElementById('menc_prev').textContent=exemploEnc()" onchange="salvaMsgEnc(this)">${esc(db.config.msgEnc||MSG_ENC_PADRAO)}</textarea>
+    <p class="mut" style="font-size:12px;margin:6px 0 0">Campos: <b>{nome}</b> primeiro nome · <b>{nome_completo}</b> · <b>{itens}</b> lista dos perfumes (os que já chegaram; se nenhum, todos) · <b>{chegada}</b> "Chegou o perfume" ou "Chegaram os perfumes".</p>
+    <label style="margin-top:14px">Como vai aparecer</label>
+    <div id="menc_prev" class="prev">${esc(exemploEnc())}</div>
+    <div class="row" style="margin-top:12px"><button class="b s sm" onclick="restauraMsgEnc()">Restaurar texto padrão</button></div></details>
   <div class="card"><h2>Encomendas</h2>
   ${chega?`<p style="margin:0 0 12px"><span class="tag ok">${chega} ${chega>1?'perfumes já estão':'perfume já está'} em estoque</span> <span class="mut">— é hora de avisar.</span></p>`:''}
   <div class="chips">${[['aberto','Em aberto',abertos.length],['entregue','Entregues',fechados.length]].map(([k,n,c])=>`<button class="${eSt===k?'on':''}" onclick="eSt='${k}';render()">${n} (${c})</button>`).join('')}</div>
@@ -644,6 +651,23 @@ function delItem(id,iid){
   if(e.itens.length===1){delEnc(id);return}
   e.itens=e.itens.filter(i=>i.id!==iid);fechaPedido(e);save();render();
 }
+const MSG_ENC_PADRAO='Olá, {nome}! Tudo bem? 😊\nAqui é da Aura Parfum. {chegada} que você encomendou:\n{itens}\n\n✨ Quer que eu separe para você?';
+function montaMsgEnc(e,tpl){
+  tpl=tpl||db.config.msgEnc||MSG_ENC_PADRAO;
+  const pend=e.itens.filter(i=>!i.ok),chegaram=pend.filter(itChegou),lista=chegaram.length?chegaram:pend;
+  const vals={nome:e.cliente.replace(/\d+/g,'').trim().split(' ')[0]||e.cliente,nome_completo:e.cliente,
+    chegada:lista.length>1?'Chegaram os perfumes':'Chegou o perfume',
+    itens:lista.map(i=>`• ${i.qtd>1?i.qtd+'× ':''}${nomeIt(i)}`).join('\n')};
+  return tpl.replace(/\{(\w+)\}/g,(m,k)=>k in vals?vals[k]:m).replace(/\n{3,}/g,'\n\n').trim();
+}
+function exemploEnc(){
+  const t=document.getElementById('menc_tpl')?.value||undefined;
+  const e=db.encomendas.find(x=>x.status!=='entregue'&&x.itens.length);
+  return montaMsgEnc(e||{cliente:'Maria Silva',itens:[{qtd:1,item:'Aurum Intense 50ml'},{qtd:2,item:'Cadence Royale 50ml'}]},t);
+}
+let encCfgOpen=false;
+function salvaMsgEnc(el){const v=el.value.trim();db.config.msgEnc=(!v||v===MSG_ENC_PADRAO)?'':v;save();toast('Mensagem salva')}
+function restauraMsgEnc(){db.config.msgEnc='';save();render();toast('Mensagem padrão restaurada')}
 function avisaEnc(id){
   const e=db.encomendas.find(x=>x.id===id);if(!e)return;
   const cad=db.clientes.find(x=>ckey(x.nome)===ckey(e.cliente));
@@ -655,10 +679,7 @@ function avisaEnc(id){
     if(!fone){toast('Número inválido: use DDD + número');return}
     if(cad)cad.tel=t.trim();else db.clientes.push({id:uid(),nome:e.cliente,tel:t.trim(),obs:''});
   }
-  const pend=e.itens.filter(i=>!i.ok),chegaram=pend.filter(itChegou),lista=chegaram.length?chegaram:pend;
-  const pn=e.cliente.replace(/\d+/g,'').trim().split(' ')[0]||e.cliente;
-  const l=lista.map(i=>`• ${i.qtd>1?i.qtd+'× ':''}${nomeIt(i)}`).join('\n');
-  const msg=`Olá, ${pn}! Tudo bem? 😊\nAqui é da Aura Parfum. ${lista.length>1?'Chegaram os perfumes':'Chegou o perfume'} que você encomendou:\n${l}\n✨ Quer que eu separe para você?`;
+  const msg=montaMsgEnc(e);
   window.open(`https://wa.me/${fone}?text=${encodeURIComponent(msg)}`,'_blank','noopener');
   e.status='avisado';e.avisado=hoje();save();render();
 }
