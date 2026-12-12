@@ -2507,7 +2507,7 @@ button.big{width:100%;padding:14px;font-size:16px}
 const KEY='auraparfum_estoque_v1';
 const uid=()=>Date.now()*100+Math.floor(Math.random()*100); // ids únicos mesmo com 2 pessoas criando ao mesmo tempo
 let db=load();
-const TAB_OK=['painel','produtos','venda','encomendas','vendas','clientes','fiado','financas','dados'];
+const TAB_OK=['painel','produtos','venda','encomendas','vendas','clientes','fiado','despesas','financas','dados'];
 let tab=TAB_OK.includes(location.hash.slice(1))?location.hash.slice(1):'painel';
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TAB_OK.includes(h)&&h!==tab&&typeof render==='function')go(h)});
 let cart=[];
@@ -2644,19 +2644,20 @@ venda:'<path d="M6 7h12l1 13H5z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
 vendas:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
 encomendas:'<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
 clientes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3.2-6 6.5-6s6 2 6.5 6"/><path d="M16 5a3.5 3.5 0 0 1 0 6.5M18 14c2 .6 3.3 2.4 3.5 6"/>',
+despesas:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
 financas:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
 fiado:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 dados:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'};
-const TABS_ALL=[['painel','Painel'],['produtos','Produtos'],['venda','Vender'],['encomendas','Encomendas'],['vendas','Vendas'],['clientes','Clientes'],['fiado','Fiado'],['financas','Finanças'],['dados','Backup']];
+const TABS_ALL=[['painel','Painel'],['produtos','Produtos'],['venda','Vender'],['encomendas','Encomendas'],['vendas','Vendas'],['clientes','Clientes'],['fiado','Fiado'],['despesas','Despesas'],['financas','Finanças'],['dados','Backup']];
 const souDono=()=>!!user&&dono===user.id;   // Finanças só existe para a conta dona
 function render(){
   pendingRender=false;
   const TABS=TABS_ALL.filter(([k])=>k!=='financas'||souDono());
   if(!TABS.some(([k])=>k===tab))tab='painel';
   $('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg><span>${n}</span></button>`).join('');
-  $('#app').innerHTML=({painel,produtos,venda,encomendas,vendas,clientes,fiado,financas,dados})[tab]();
+  $('#app').innerHTML=({painel,produtos,venda,encomendas,vendas,clientes,fiado,despesas,financas,dados})[tab]();
 }
-function go(t){tab=t;if(t==='financas')finLoaded=false;render();if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t)}
+function go(t){tab=t;if(t==='financas')finLoaded=false;if(t==='despesas')despLoaded=false;render();if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t)}
 
 /* ---------- GÊNERO ---------- */
 const GEN=[['masculino','Masculino'],['feminino','Feminino'],['unissex','Unissex']];
@@ -3289,6 +3290,15 @@ function delPgto(id){
 }
 
 /* ---------- FINANÇAS (só a conta dona; lançamentos ficam em tabela privada) ---------- */
+let desp=[],despLoaded=false,despPronto=false,despMes=hoje().slice(0,7);
+const DESP_CATS=['Compra de estoque','Embalagem e frascos','Marketing e anúncios','Frete e entrega','Taxas e tarifas','Outros'];
+async function carregaDesp(){
+  const {data,error}=await sb.from('despesas').select('id,data,categoria,descricao,valor,registrado_por').order('data',{ascending:false}).order('id',{ascending:false});
+  if(!error){desp=(data||[]).map(x=>({...x,valor:+x.valor}));despPronto=true}
+  else toast('Não consegui carregar as despesas');
+  if((tab==='despesas'||tab==='financas')&&!/INPUT|SELECT/.test((document.activeElement||{}).tagName||''))render();
+}
+const finTodos=()=>[...fin,...desp.map(d=>({id:'d'+d.id,data:d.data,tipo:'saida',categoria:d.categoria,descricao:d.descricao,valor:d.valor,pessoa:null,fonte:'desp'}))];
 let fin=[],finLoaded=false,finPronto=false,finMes=hoje().slice(0,7),finErro='';
 const FIN_CATS=['Compra de estoque','Embalagem e frascos','Marketing e anúncios','Frete e entrega','Taxas e tarifas','Pró-labore','Outros'];
 const CAT_FORA_RESULTADO=['Compra de estoque','Pró-labore','Retirada pessoal'];   // saem do caixa, mas não são despesa do resultado
@@ -3304,7 +3314,7 @@ async function carregaFin(){
   if(tab==='financas'&&!/INPUT|SELECT/.test((document.activeElement||{}).tagName||''))render();
 }
 function resumoFin(m){
-  const vs=db.vendas.filter(v=>v.data.startsWith(m)),ls=fin.filter(l=>l.data.startsWith(m));
+  const vs=db.vendas.filter(v=>v.data.startsWith(m)),ls=finTodos().filter(l=>l.data.startsWith(m));
   const soma=a=>a.reduce((n,x)=>n+x,0);
   const fat=soma(vs.map(v=>v.total)),lucro=soma(vs.map(v=>v.lucro)),custo=fat-lucro;
   const aVista=soma(vs.filter(v=>!v.fiado).map(v=>v.total)),fiadoMes=soma(vs.filter(v=>v.fiado).map(v=>v.total));
@@ -3323,7 +3333,7 @@ function resumoFin(m){
 const mesNome=m=>{const [y,mm]=m.split('-'),n=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][+mm-1];return n[0].toUpperCase()+n.slice(1)+' de '+y};
 function financas(){
   if(!souDono())return '<div class="card"><p class="mut">Esta área é restrita ao dono da conta.</p></div>';
-  if(!finLoaded){finLoaded=true;carregaFin()}
+  if(!finLoaded){finLoaded=true;carregaFin();carregaDesp()}
   const x=resumoFin(finMes),verde=n=>n<0?'var(--red)':'var(--green)';
   return `<div class="card"><div class="row" style="gap:8px">
     <button class="b s sm" onclick="finMes=mv_(-1);render()" aria-label="mês anterior">‹</button>
@@ -3358,7 +3368,7 @@ function financas(){
     ${x.ls.length?`<div class="tw"><table class="rt"><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class="n">Valor</th><th></th></tr>
     ${x.ls.map(l=>`<tr><td class="ttl">${l.data.split('-').reverse().join('/')}</td><td data-l="Categoria">${esc(l.categoria)}</td><td data-l="Descrição">${esc(l.descricao)||'—'}</td>
       <td class="n" data-l="Valor" style="color:${l.tipo==='saida'?'var(--red)':'var(--green)'}">${l.tipo==='saida'?'−':'+'} ${R(l.valor)}</td>
-      <td class="n act"><button class="b d sm" onclick="delLanc(${l.id})">✕</button></td></tr>`).join('')}</table></div>`:'<p class="mut">Nenhum lançamento neste mês.</p>'}</div>`;
+      <td class="n act"><button class="b d sm" onclick="delLanc('${l.id}')">✕</button></td></tr>`).join('')}</table></div>`:'<p class="mut">Nenhum lançamento neste mês.</p>'}</div>`;
 }
 const mv_=d=>{const dt=new Date(+finMes.slice(0,4),+finMes.slice(5)-1+d,1);return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')};
 /* ---------- RELATÓRIO PARA IMPRIMIR ---------- */
@@ -3399,7 +3409,7 @@ function relatorioHtml(per){ // per = 'YYYY-MM' (mês) ou 'YYYY' (ano inteiro)
 }
 function imprimeRelatorio(tipo){
   if(!souDono())return;
-  if(!finPronto){toast('Carregando lançamentos… tente de novo em instantes');return}
+  if(!finPronto||!despPronto){toast('Carregando lançamentos… tente de novo em instantes');return}
   const per=tipo==='ano'?finMes.slice(0,4):finMes;
   document.getElementById('relatorio')?.remove();
   const el=document.createElement('div');el.id='relatorio';el.innerHTML=relatorioHtml(per);document.body.appendChild(el);
@@ -3451,15 +3461,59 @@ async function salvaLanc(ev){
   const valor=num($('#l_val').value);
   if(valor<=0){toast('Informe um valor maior que zero');return}
   const row={tipo:$('#l_tipo').value,data:$('#l_data').value,categoria:$('#l_cat').value.trim()||'Outros',descricao:$('#l_desc').value.trim(),valor};
-  const {error}=await sb.from('lancamentos').insert(row);
+  // gastos comuns vão para a tabela de despesas (a equipe também lança); entradas e pró-labore ficam na tabela privada
+  const privado=row.tipo==='entrada'||row.categoria==='Pró-labore';
+  const {error}=privado?await sb.from('lancamentos').insert(row):await sb.from('despesas').insert({owner_id:dono,data:row.data,categoria:row.categoria,descricao:row.descricao,valor});
   if(error){toast('Não salvou: '+error.message);return}
   finMes=row.data.slice(0,7);toast('Lançamento salvo ✓');finLoaded=false;render();
 }
 async function delLanc(id){
   if(!confirm('Excluir este lançamento?'))return;
-  const {error}=await sb.from('lancamentos').delete().eq('id',id);
+  id=String(id);
+  const isD=id[0]==='d',{error}=isD?await sb.from('despesas').delete().eq('id',id.slice(1)):await sb.from('lancamentos').delete().eq('id',id);
   if(error){toast('Não excluiu: '+error.message);return}
-  fin=fin.filter(l=>l.id!==id);render();
+  if(isD)desp=desp.filter(x=>'d'+x.id!==id);else fin=fin.filter(l=>String(l.id)!==id);
+  render();
+}
+
+/* ---------- DESPESAS (toda a equipe lança; cada um vê o que lançou, o dono vê tudo) ---------- */
+function despesas(){
+  if(!despLoaded){despLoaded=true;carregaDesp()}
+  const m=despMes,ls=desp.filter(d=>d.data.startsWith(m)),tot=ls.reduce((n,d)=>n+d.valor,0),dm=souDono();
+  const mv=k=>{const dt=new Date(+despMes.slice(0,4),+despMes.slice(5)-1+k,1);return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')};
+  window.__despMv=mv;
+  return `<div class="card"><div class="row" style="gap:8px">
+    <button class="b s sm" onclick="despMes=__despMv(-1);render()" aria-label="mês anterior">‹</button>
+    <h2 style="margin:0;flex:1;text-align:center">${mesNome(m)}</h2>
+    <button class="b s sm" onclick="despMes=__despMv(1);render()" aria-label="próximo mês">›</button></div>
+    <p style="text-align:center;margin:8px 0 0;font-size:22px"><b>${R(tot)}</b> <span class="mut" style="font-size:13px">em gastos${dm?'':' lançados por você'}</span></p></div>
+  <details class="card fold" ${innerWidth>760?'open':''}><summary>Novo gasto</summary>
+  <form onsubmit="salvaDesp(event)"><div class="grid">
+    <div><label>Data</label><input id="d_data" type="date" value="${m===hoje().slice(0,7)?hoje():m+'-01'}" required></div>
+    <div><label>Categoria</label><input id="d_cat" list="dl_dcat" value="Outros" required><datalist id="dl_dcat">${DESP_CATS.map(c=>`<option value="${c}">`).join('')}</datalist></div>
+    <div><label>Descrição</label><input id="d_desc" placeholder="ex.: 2 frascos, frete da essência"></div>
+    <div><label>Valor (R$)</label><input id="d_val" inputmode="decimal" required placeholder="0,00"></div>
+    <div class="row"><button class="b">Lançar gasto</button></div></div></form></details>
+  <div class="card"><h2>Gastos do mês (${ls.length})</h2>
+    ${ls.length?`<div class="tw"><table class="rt"><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class="n">Valor</th><th></th></tr>
+    ${ls.map(d=>`<tr><td class="ttl">${d.data.split('-').reverse().join('/')}${dm&&d.registrado_por!==user.id?' <span class="tag">equipe</span>':''}</td><td data-l="Categoria">${esc(d.categoria)}</td><td data-l="Descrição">${esc(d.descricao)||'—'}</td>
+      <td class="n" data-l="Valor"><b>${R(d.valor)}</b></td><td class="n act"><button class="b d sm" onclick="delDesp(${d.id})">✕</button></td></tr>`).join('')}</table></div>`:'<p class="mut">Nenhum gasto neste mês.</p>'}
+    ${dm?'':'<p class="mut" style="font-size:12px;margin:8px 0 0">Você vê só os gastos que você lançou.</p>'}</div>`;
+}
+async function salvaDesp(ev){
+  ev.preventDefault();
+  const valor=num($('#d_val').value);
+  if(valor<=0){toast('Informe um valor maior que zero');return}
+  const row={owner_id:dono,data:$('#d_data').value,categoria:$('#d_cat').value.trim()||'Outros',descricao:$('#d_desc').value.trim(),valor};
+  const {error}=await sb.from('despesas').insert(row);
+  if(error){toast('Não salvou: '+error.message);return}
+  despMes=row.data.slice(0,7);toast('Gasto lançado ✓');despLoaded=false;render();
+}
+async function delDesp(id){
+  if(!confirm('Excluir este gasto?'))return;
+  const {error}=await sb.from('despesas').delete().eq('id',id);
+  if(error){toast('Não excluiu: '+error.message);return}
+  desp=desp.filter(x=>x.id!==id);render();
 }
 
 /* ---------- BACKUP ---------- */
