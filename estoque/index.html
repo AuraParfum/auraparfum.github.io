@@ -2372,6 +2372,7 @@ button.sm small{opacity:.7}
 .pixc code{display:block;word-break:break-all;font-size:11px;background:#f6f2ec;border-radius:8px;padding:8px;margin:10px 0;text-align:left;max-height:70px;overflow:auto}
 .fintab{width:100%;border-collapse:collapse}.fintab td{padding:8px 0;border-top:1px solid var(--line)}.fintab tr:first-child td{border-top:0}
 .fintab td.n{white-space:nowrap;padding-left:12px}
+.prl{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}.prl .a{flex:1;min-width:150px}.prl:first-of-type{border-top:0}
 .fintab .tot td{font-weight:700;border-top:2px solid var(--gold)}
 .ped{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:#fffdf9}
 .ped h3{font-family:var(--serif);font-size:20px}
@@ -3274,10 +3275,14 @@ function delPgto(id){
 
 /* ---------- FINANÇAS (só a conta dona; lançamentos ficam em tabela privada) ---------- */
 let fin=[],finLoaded=false,finMes=hoje().slice(0,7),finErro='';
-const FIN_CATS=['Compra de estoque','Embalagem e frascos','Marketing e anúncios','Frete e entrega','Taxas e tarifas','Retirada pessoal','Outros'];
-const CAT_ESTOQUE='Compra de estoque';
+const FIN_CATS=['Compra de estoque','Embalagem e frascos','Marketing e anúncios','Frete e entrega','Taxas e tarifas','Pró-labore','Outros'];
+const CAT_FORA_RESULTADO=['Compra de estoque','Pró-labore','Retirada pessoal'];   // saem do caixa, mas não são despesa do resultado
+const CFG_FIN_PADRAO={prolabore:40,estoque:40,reserva:20,nomeA:'Eu',nomeB:'Sócio(a)',pctA:50};
+let cfgFin={...CFG_FIN_PADRAO};
 async function carregaFin(){
-  const {data,error}=await sb.from('lancamentos').select('id,data,tipo,categoria,descricao,valor').order('data',{ascending:false}).order('id',{ascending:false});
+  const {data:cf}=await sb.from('fin_config').select('cfg').maybeSingle();
+  cfgFin={...CFG_FIN_PADRAO,...((cf&&cf.cfg)||{})};
+  const {data,error}=await sb.from('lancamentos').select('id,data,tipo,categoria,descricao,valor,pessoa').order('data',{ascending:false}).order('id',{ascending:false});
   finErro=error?'Não consegui carregar os lançamentos ('+error.message+').':'';
   fin=(data||[]).map(x=>({...x,valor:+x.valor}));
   if(tab==='financas'&&!/INPUT|SELECT/.test((document.activeElement||{}).tagName||''))render();
@@ -3290,8 +3295,12 @@ function resumoFin(m){
   const recFiado=soma(db.pagamentos.filter(p=>p.data.startsWith(m)).map(p=>p.valor));
   const outrasEnt=soma(ls.filter(l=>l.tipo==='entrada').map(l=>l.valor));
   const saidas=ls.filter(l=>l.tipo==='saida'),totSaidas=soma(saidas.map(l=>l.valor));
-  const despOper=soma(saidas.filter(l=>l.categoria!==CAT_ESTOQUE).map(l=>l.valor)),compraEst=totSaidas-despOper;
-  return {vs,ls,fat,lucro,custo,aVista,fiadoMes,recFiado,outrasEnt,totSaidas,despOper,compraEst,
+  const despOper=soma(saidas.filter(l=>!CAT_FORA_RESULTADO.includes(l.categoria)).map(l=>l.valor)),compraEst=totSaidas-despOper;
+  const c=cfgFin,base=Math.max(0,lucro+outrasEnt-despOper);
+  const pro=base*c.prolabore/100,partA=pro*c.pctA/100,partB=pro-partA;
+  const ret=n=>soma(saidas.filter(l=>l.categoria==='Pró-labore'&&l.pessoa===n).map(l=>l.valor));
+  const prol={base,pro,est:base*c.estoque/100,res:base*c.reserva/100,partA,partB,retA:ret('A'),retB:ret('B')};
+  return {prol,vs,ls,fat,lucro,custo,aVista,fiadoMes,recFiado,outrasEnt,totSaidas,despOper,compraEst,
     resultado:lucro+outrasEnt-despOper,caixa:aVista+recFiado+outrasEnt-totSaidas,
     porCat:Object.entries(saidas.reduce((o,l)=>(o[l.categoria]=(o[l.categoria]||0)+l.valor,o),{})).sort((a,b)=>b[1]-a[1])};
 }
@@ -3318,6 +3327,7 @@ function financas(){
     <tr><td>Saídas (despesas + compra de estoque)</td><td class="n" style="color:var(--red)">− ${R(x.totSaidas)}</td></tr>
     <tr class="tot"><td>Saldo do caixa</td><td class="n" style="color:${verde(x.caixa)}">${R(x.caixa)}</td></tr></table>
     <p class="mut" style="font-size:12px;margin:8px 0 0">Vendido no fiado este mês (ainda não recebido): <b>${R(x.fiadoMes)}</b>. O <b>resultado</b> usa o lucro das vendas menos as despesas; a compra de estoque entra só no caixa, para não contar duas vezes (o custo dos perfumes já está no lucro).</p></div>
+  ${prolaboreHtml(x)}
   ${x.porCat.length?`<div class="card"><h2>Saídas por categoria</h2><table class="fintab">${x.porCat.map(([c,v])=>`<tr><td>${esc(c)}</td><td class="n">${R(v)}</td></tr>`).join('')}</table></div>`:''}
   <details class="card fold" ${innerWidth>760?'open':''}><summary>Novo lançamento</summary>
   <form onsubmit="salvaLanc(event)"><div class="grid">
@@ -3334,6 +3344,45 @@ function financas(){
       <td class="n act"><button class="b d sm" onclick="delLanc(${l.id})">✕</button></td></tr>`).join('')}</table></div>`:'<p class="mut">Nenhum lançamento neste mês.</p>'}</div>`;
 }
 const mv_=d=>{const dt=new Date(+finMes.slice(0,4),+finMes.slice(5)-1+d,1);return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')};
+function prolaboreHtml(x){
+  const c=cfgFin,P=x.prol,soma100=+c.prolabore+ +c.estoque+ +c.reserva;
+  const linha=(k,nome,part,ret)=>{const falta=part-ret;return `<div class="prl"><div class="a">${esc(nome)} <span class="mut">(${k==='A'?c.pctA:100-c.pctA}%)</span><br><b>${R(part)}</b> <span class="mut" style="font-size:12px">· retirou ${R(ret)}</span></div>
+    <button class="b sm${falta>0.009?'':' s'}" onclick="retirada('${k}',${Math.max(0,falta).toFixed(2)})">Registrar retirada</button></div>`};
+  const seco=(t,v)=>`<div class="prl"><div class="a">${t}</div><b>${R(v)}</b></div>`;
+  return `<div class="card"><h2>Pró-labore do mês</h2>
+    <p class="mut" style="margin:0 0 10px;font-size:13px">Calculado sobre o resultado do mês (<b>${R(P.base)}</b>): ${c.prolabore}% para retirada, ${c.estoque}% para reinvestir em estoque e ${c.reserva}% de reserva.</p>
+    ${seco('Retirada total ('+c.prolabore+'%)',P.pro)}${linha('A',c.nomeA,P.partA,P.retA)}${linha('B',c.nomeB,P.partB,P.retB)}
+    ${seco('Reinvestir em estoque ('+c.estoque+'%)',P.est)}${seco('Reserva de caixa ('+c.reserva+'%)',P.res)}
+    ${P.pro>x.caixa+0.009?`<p style="color:var(--red);font-size:13px;margin:10px 0 0">O caixa do mês (${R(x.caixa)}) está menor que a retirada calculada. Considere retirar só o que já entrou no caixa.</p>`:''}
+    <details style="margin-top:12px" ${prolOpen?'open':''} ontoggle="prolOpen=this.open"><summary class="mut" style="cursor:pointer">Ajustar percentuais e nomes</summary>
+      <div class="grid" style="margin-top:10px">
+        <div><label>Pró-labore (%)</label><input type="number" min="0" max="100" value="${c.prolabore}" onchange="setCfgFin('prolabore',this.value)"></div>
+        <div><label>Reinvestir em estoque (%)</label><input type="number" min="0" max="100" value="${c.estoque}" onchange="setCfgFin('estoque',this.value)"></div>
+        <div><label>Reserva de caixa (%)</label><input type="number" min="0" max="100" value="${c.reserva}" onchange="setCfgFin('reserva',this.value)"></div>
+        <div><label>Nome da 1ª pessoa</label><input value="${esc(c.nomeA)}" onchange="setCfgFin('nomeA',this.value)"></div>
+        <div><label>Nome da 2ª pessoa</label><input value="${esc(c.nomeB)}" onchange="setCfgFin('nomeB',this.value)"></div>
+        <div><label>Parte da 1ª pessoa (%)</label><input type="number" min="0" max="100" value="${c.pctA}" onchange="setCfgFin('pctA',this.value)"></div></div>
+      ${Math.abs(soma100-100)>0.001?`<p style="color:var(--red);font-size:13px;margin:8px 0 0">Os três percentuais somam ${soma100}%: o ideal é fechar 100%.</p>`:''}
+    </details></div>`;
+}
+let prolOpen=false;
+async function setCfgFin(k,v){
+  const n=['nomeA','nomeB'].includes(k)?(String(v).trim()||CFG_FIN_PADRAO[k]):Math.min(100,Math.max(0,+String(v).replace(',','.')||0));
+  cfgFin={...cfgFin,[k]:n};
+  const {error}=await sb.from('fin_config').upsert({user_id:user.id,cfg:cfgFin,atualizado:new Date().toISOString()});
+  if(error)toast('Não salvou: '+error.message);else toast('Salvo ✓');
+  render();
+}
+async function retirada(k,sugerido){
+  const nome=k==='A'?cfgFin.nomeA:cfgFin.nomeB;
+  const t=prompt(`Quanto ${nome} retirou? (R$)`,String(sugerido).replace('.',','));
+  if(t===null)return;
+  const valor=num(t);
+  if(valor<=0){toast('Informe um valor maior que zero');return}
+  const {error}=await sb.from('lancamentos').insert({tipo:'saida',data:finMes===hoje().slice(0,7)?hoje():finMes+'-01',categoria:'Pró-labore',descricao:'Pró-labore · '+nome,valor,pessoa:k});
+  if(error){toast('Não salvou: '+error.message);return}
+  toast('Retirada registrada ✓');finLoaded=false;render();
+}
 async function salvaLanc(ev){
   ev.preventDefault();
   const valor=num($('#l_val').value);
