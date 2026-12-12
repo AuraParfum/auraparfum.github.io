@@ -2414,12 +2414,12 @@ details.fold>summary::-webkit-details-marker{display:none}
 details.fold>summary::after{content:'+';color:var(--gold-d);font-size:26px;line-height:1}
 details.fold[open]>summary::after{content:'−'}
 details.fold[open]>summary{margin-bottom:14px}
-.thumb{width:46px;height:46px;flex:none;border-radius:10px;background:#f3ede3;border:1px solid var(--line);color:#b9aa8f;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}
+.thumb{width:56px;height:56px;flex:none;border-radius:10px;background:#f3ede3;border:1px solid var(--line);color:#b9aa8f;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}
 .thumb svg{width:24px;height:24px}
-.thumb img,.timg img{width:100%;height:100%;object-fit:cover;display:block}
-.thumb.big{width:72px;height:72px;cursor:default}
+.thumb img,.timg img{width:100%;height:100%;object-fit:contain;background:#fff;display:block}   /* mostra a foto inteira, sem cortar o frasco */
+.thumb.big{width:96px;height:96px;cursor:default}
 .pn{display:flex;gap:12px;align-items:center}
-.timg{width:100%;height:112px;border-radius:9px;background:#f3ede3;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#b9aa8f;margin-bottom:2px}
+.timg{width:100%;aspect-ratio:1/1;height:auto;border-radius:9px;background:#f3ede3;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#b9aa8f;margin-bottom:2px}
 .timg svg{width:34px;height:34px}
 .filebtn{cursor:pointer;display:inline-block;margin:0!important;padding:8px 14px;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)!important}
 .filebtn:hover{border-color:var(--gold)}
@@ -2466,6 +2466,7 @@ button.big{width:100%;padding:14px;font-size:16px}
  .chips{flex-wrap:nowrap;overflow-x:auto;margin-left:-4px;margin-right:-4px;padding:2px 4px 6px;scrollbar-width:none}
  .chips button{flex:none;padding:8px 16px}
  .tiles{grid-template-columns:1fr 1fr}
+ .timg{aspect-ratio:5/4}
  .citem{grid-template-columns:1fr auto;grid-template-areas:"n x" "q t";gap:8px 12px}
  .ci-n{grid-area:n}.ci-x{grid-area:x}.ci-q{grid-area:q}.ci-t{grid-area:t}
  .cartbar{display:flex;justify-content:space-between;align-items:center;position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:25;background:var(--ink);color:#fff;padding:13px 16px;border-radius:14px;border:1px solid var(--gold);box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:14px}
