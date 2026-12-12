@@ -189,7 +189,7 @@ function norm(d){
   d.pagamentos=d.pagamentos||[];d.encomendas=d.encomendas||[];d.clientes=d.clientes||[];d.config=d.config||{pix:''};d.movs=d.movs||[];d.seq=d.seq||Date.now();
   const k=n=>String(n||'').trim().toLowerCase();
   [...d.vendas.map(v=>v.cliente),...d.pagamentos.map(p=>p.cliente)].forEach(n=>{
-    if(k(n)&&!d.clientes.some(c=>k(c.nome)===k(n)))d.clientes.push({id:d.seq++,nome:String(n).trim(),tel:'',obs:''})});
+    if(k(n)&&!d.clientes.some(c=>k(c.nome)===k(n)))d.clientes.push({id:uid(),nome:String(n).trim(),tel:'',obs:''})});
   return d;
 }
 function save(){localStorage.setItem(KEY,JSON.stringify(db));if(user){localStorage.setItem(KEY+'_p','1');dirty=true;push()}}
@@ -198,23 +198,23 @@ function save(){localStorage.setItem(KEY,JSON.stringify(db));if(user){localStora
 const SB_URL='https://jkwyrctpegznkqnzdrpf.supabase.co';
 const SB_KEY='sb_publishable_M80206-r1J_x3fTTmVIt0w__eqH2Ab9';
 const sb=window.supabase?supabase.createClient(SB_URL,SB_KEY):null;
-let user=null,ver=0,dirty=false,pushing=false,pendingRender=false;
+let user=null,dono=null,base=null,ver=0,dirty=false,pushing=false,pendingRender=false;
 const setSt=t=>{const e=document.getElementById('st');if(e)e.textContent=t};
 const temDados=d=>d&&((d.produtos||[]).length||(d.vendas||[]).length||(d.clientes||[]).length);
 const vazio=()=>({produtos:[],vendas:[],movs:[],pagamentos:[],clientes:[],seq:1});
 
 async function pull(init){
-  const {data,error}=await sb.from('app_state').select('data,version').eq('user_id',user.id).maybeSingle();
+  const {data,error}=await sb.from('app_state').select('data,version').eq('user_id',dono).maybeSingle();
   if(error)throw error;
   if(!data){
-    const {error:e2}=await sb.from('app_state').insert({user_id:user.id,data:db,version:1});
-    if(e2)throw e2;ver=1;dirty=false;return;
+    const {error:e2}=await sb.from('app_state').insert({user_id:dono,data:db,version:1});
+    if(e2)throw e2;ver=1;base=JSON.parse(JSON.stringify(db));dirty=false;return;
   }
   const nuvem=data.data&&data.data.produtos?data.data:vazio();
   if(init&&localStorage.getItem(KEY+'_p')&&temDados(db)&&JSON.stringify(norm(JSON.parse(JSON.stringify(nuvem))))!==JSON.stringify(db)){
     baixa('json');toast('Havia alterações não enviadas neste aparelho: baixei uma cópia e usei os dados da nuvem');
   }
-  db=norm(nuvem);ver=data.version;dirty=false;localStorage.removeItem(KEY+'_p');
+  db=norm(nuvem);ver=data.version;base=JSON.parse(JSON.stringify(db));dirty=false;localStorage.removeItem(KEY+'_p');
   localStorage.setItem(KEY,JSON.stringify(db));
 }
 async function push(){
@@ -225,23 +225,44 @@ async function push(){
     const snap=JSON.stringify(db);
     const {data,error}=await sb.from('app_state')
       .update({data:JSON.parse(snap),version:ver+1,updated_at:new Date().toISOString()})
-      .eq('user_id',user.id).eq('version',ver).select('version');
+      .eq('user_id',dono).eq('version',ver).select('version');
     if(error)throw error;
-    if(!data.length){
-      await pull(false);render();
-      toast('Outro aparelho alterou os dados. Atualizei a tela; refaça sua última ação se ela não aparecer.');
-      setSt('✓ Sincronizado');
+    if(!data.length){ // outra pessoa salvou antes: junta o que ela fez com o que eu fiz e tenta de novo
+      const {data:c,error:e3}=await sb.from('app_state').select('data,version').eq('user_id',dono).maybeSingle();
+      if(e3||!c)throw e3||new Error('sem dados');
+      db=norm(mescla(base||c.data,db,c.data));ver=c.version;base=JSON.parse(JSON.stringify(c.data));
+      localStorage.setItem(KEY,JSON.stringify(db));again=true;render();
     }else{
-      ver=data[0].version;dirty=JSON.stringify(db)!==snap;again=dirty;if(!dirty)localStorage.removeItem(KEY+'_p');setSt('✓ Sincronizado');
+      ver=data[0].version;base=JSON.parse(snap);dirty=JSON.stringify(db)!==snap;again=dirty;if(!dirty)localStorage.removeItem(KEY+'_p');setSt('✓ Sincronizado');
     }
   }catch(e){setSt('⚠ Sem conexão: alterações pendentes')}
   pushing=false;if(again)push();
 }
+function mescla(B,L,C){ // B = última versão sincronizada, L = minha, C = a da nuvem agora
+  const out=JSON.parse(JSON.stringify(C)),J=JSON.stringify;
+  ['produtos','vendas','movs','pagamentos','clientes','encomendas'].forEach(k=>{
+    const b=new Map((B[k]||[]).map(x=>[x.id,x])),l=new Map((L[k]||[]).map(x=>[x.id,x])),res=new Map((C[k]||[]).map(x=>[x.id,x]));
+    l.forEach((x,id)=>{
+      const bx=b.get(id);
+      if(!bx){if(!res.has(id))res.set(id,x)}                       // criado por mim
+      else if(J(x)!==J(bx)&&res.has(id)){                          // alterado por mim: só os campos que mudei
+        const m={...res.get(id)};
+        Object.keys(x).forEach(f=>{if(J(x[f])!==J(bx[f]))m[f]=x[f]});
+        if(k==='produtos'&&typeof x.estoque==='number'&&typeof bx.estoque==='number')m.estoque=res.get(id).estoque+(x.estoque-bx.estoque); // estoque soma as duas movimentações
+        res.set(id,m);
+      }
+    });
+    b.forEach((bx,id)=>{if(!l.has(id))res.delete(id)});            // apagado por mim
+    out[k]=[...res.values()];
+  });
+  if(J(L.config)!==J(B.config))out.config={...(C.config||{}),...L.config};
+  return out;
+}
 function ouvir(){
-  sb.channel('app_state_'+user.id).on('postgres_changes',
-    {event:'UPDATE',schema:'public',table:'app_state',filter:'user_id=eq.'+user.id},p=>{
+  sb.channel('app_state_'+dono).on('postgres_changes',
+    {event:'UPDATE',schema:'public',table:'app_state',filter:'user_id=eq.'+dono},p=>{
       if(dirty||pushing||!p.new||p.new.version<=ver)return;
-      db=norm(p.new.data);ver=p.new.version;localStorage.setItem(KEY,JSON.stringify(db));
+      db=norm(p.new.data);ver=p.new.version;base=JSON.parse(JSON.stringify(p.new.data));localStorage.setItem(KEY,JSON.stringify(db));
       const a=document.activeElement;
       if(a&&/INPUT|SELECT/.test(a.tagName))pendingRender=true;else render();
       setSt('✓ Atualizado por outro aparelho');
@@ -257,6 +278,7 @@ async function boot(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){location.replace('../');return}
   user=session.user;
+  try{const {data:d,error:e}=await sb.rpc('dono_dos_dados');if(e)throw e;dono=d||user.id}catch(e){dono=user.id}
   try{await pull(true)}catch(e){
     user=null;
     $('#app').innerHTML='<div class="card"><p>Sem conexão com a nuvem. Conecte-se à internet para abrir o app.</p><button class="b" onclick="boot()">Tentar de novo</button></div>';
@@ -268,7 +290,7 @@ const $=s=>document.querySelector(s);
 const R=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{v=String(v).replace(',','.');return isFinite(+v)?+v:0};
-const uid=()=>db.seq++;
+const uid=()=>Date.now()*100+Math.floor(Math.random()*100); // ids únicos mesmo com 2 pessoas criando ao mesmo tempo
 const prod=id=>db.produtos.find(p=>p.id===id);
 const hoje=()=>new Date().toISOString().slice(0,10);
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2200)}
@@ -343,7 +365,7 @@ async function comprime(file,max=900){
   return new Promise(r=>c.toBlob(r,'image/jpeg',.82));
 }
 async function sobeFoto(blob){
-  const path=`${user.id}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
+  const path=`${dono}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
   const {error}=await sb.storage.from('produtos').upload(path,blob,{contentType:'image/jpeg',cacheControl:'31536000'});
   if(error)throw error;
   return {foto:sb.storage.from('produtos').getPublicUrl(path).data.publicUrl,fotoPath:path};
@@ -782,8 +804,33 @@ function delPgto(id){
 }
 
 /* ---------- BACKUP ---------- */
+let equipe=null;
+async function carregaEquipe(){
+  if(dono!==user.id)return;
+  const {data}=await sb.rpc('listar_membros');equipe=data||[];
+  const el=document.getElementById('equipe_l');if(el)el.innerHTML=listaEquipe();
+}
+const listaEquipe=()=>(equipe||[]).length?equipe.map(m=>`<div class="row" style="padding:6px 0"><span>${esc(m.email)}</span><button class="b d sm right" onclick="tiraMembro('${m.member_id}')">Remover</button></div>`).join(''):'<p class="mut">Ninguém além de você tem acesso.</p>';
+async function convida(ev){
+  ev.preventDefault();
+  const {error}=await sb.rpc('convidar_membro',{p_email:$('#eq_email').value});
+  if(error){toast(error.message);return}
+  $('#eq_email').value='';toast('Acesso liberado ✓');carregaEquipe();
+}
+async function tiraMembro(id){
+  if(!confirm('Remover o acesso desta pessoa?'))return;
+  await sb.rpc('remover_membro',{p_member:id});carregaEquipe();
+}
+function cardEquipe(){
+  if(dono!==user.id)return `<div class="card"><h2>Acesso compartilhado</h2><p class="mut">Você está usando o estoque compartilhado da Aura Parfum. Tudo o que você e o dono fazem aparece para os dois em tempo real.</p></div>`;
+  setTimeout(carregaEquipe,0);
+  return `<div class="card"><h2>Acesso compartilhado</h2>
+  <p class="mut">Para outra pessoa usar o mesmo estoque, vendas, clientes e encomendas: ela cria uma conta na tela de login (<b>Criar conta</b>), confirma o e-mail e você libera aqui.</p>
+  <div id="equipe_l">${listaEquipe()}</div>
+  <form onsubmit="convida(event)" class="row" style="margin-top:10px"><input id="eq_email" type="email" required placeholder="e-mail da pessoa" style="max-width:280px"><button class="b">Liberar acesso</button></form></div>`;
+}
 function dados(){
-  return `<div class="card"><h2>Backup e exportação</h2>
+  return cardEquipe()+`<div class="card"><h2>Backup e exportação</h2>
   <p class="mut">Seus dados ficam salvos na nuvem e aparecem em todos os aparelhos em que você entrar. Mesmo assim, baixe um backup de vez em quando e guarde o arquivo (ex.: Google Drive).</p>
   <div class="row">
     <button class="b" onclick="baixa('json')">Baixar backup (.json)</button>
