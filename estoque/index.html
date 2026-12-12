@@ -13,6 +13,7 @@
 <meta name="theme-color" content="#1f1a17">
 <title>Aura Parfum · Estoque & Vendas</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="qrcode.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap">
 <style>
@@ -64,6 +65,12 @@ button.d{background:#fff;color:var(--red);border:1px solid var(--line);box-shado
 button.d:hover{background:var(--red-bg);border-color:#f0c7c1;filter:none}
 button.wa{background:linear-gradient(180deg,#2fd06c,#1ea652);box-shadow:0 2px 8px rgba(30,166,82,.3)}
 button.sm small{opacity:.7}
+.pixm{position:fixed;inset:0;background:rgba(20,15,12,.6);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+.pixc{background:#fff;border-radius:16px;padding:20px;max-width:360px;width:100%;text-align:center;max-height:94vh;overflow:auto}
+.pixc h3{font-family:var(--serif);font-size:22px;margin:0 0 2px}
+.pixc .val{font-size:30px;font-weight:700;margin:4px 0 10px;color:var(--gold-d)}
+.pixc svg,.pixc img{user-select:none;-webkit-user-select:none;width:230px;height:230px;max-width:100%}
+.pixc code{display:block;word-break:break-all;font-size:11px;background:#f6f2ec;border-radius:8px;padding:8px;margin:10px 0;text-align:left;max-height:70px;overflow:auto}
 .ped{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:#fffdf9}
 .ped h3{font-family:var(--serif);font-size:20px}
 .pit{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
@@ -518,7 +525,7 @@ function venda(){
     <div><label>Data</label><input id="v_data" type="date" value="${vf.data||hoje()}" onchange="vf.data=this.value"></div>
   </div>
   <p class="total">Total <b id="v_tot">${R(tot)}</b></p>
-  <button class="b big" onclick="fechaVenda()">Finalizar venda</button>`
+  <div class="row" style="gap:10px"><button class="b big" onclick="fechaVenda()" style="flex:1">Finalizar venda</button><button class="b s big" onclick="pixVenda()" style="flex:0 0 auto">QR Pix</button></div>`
   :'<p class="mut">Toque nos perfumes acima para montar a venda.</p>'}</div>
   ${cart.length?`<div class="cartbar" onclick="document.getElementById('cart').scrollIntoView({behavior:'smooth'})"><span>${nItens} ${nItens>1?'itens':'item'} · <b>${R(sub)}</b></span><span>Ver carrinho ›</span></div><div class="mobsp"></div>`:''}`;
 }
@@ -767,7 +774,7 @@ function fiado(){
     <input value="${esc(db.config.pix)}" placeholder="CPF, e-mail, telefone ou chave aleatória" onchange="db.config.pix=this.value.trim();save();toast('Chave Pix salva');document.getElementById('msg_prev').textContent=exemploCobranca()">
     <label style="margin-top:14px">Texto (use *negrito* do WhatsApp e os campos abaixo)</label>
     <textarea id="msg_tpl" rows="9" oninput="document.getElementById('msg_prev').textContent=exemploCobranca()" onchange="salvaMsg(this)">${esc(db.config.msg||MSG_PADRAO)}</textarea>
-    <p class="mut" style="font-size:12px;margin:6px 0 0">Campos: <b>{nome}</b> primeiro nome · <b>{nome_completo}</b> · <b>{saldo}</b> total devido · <b>{compras}</b> lista do que falta pagar · <b>{pix}</b> sua chave (a linha some se não houver chave)</p>
+    <p class="mut" style="font-size:12px;margin:6px 0 0">Campos: <b>{nome}</b> primeiro nome · <b>{nome_completo}</b> · <b>{saldo}</b> total devido · <b>{compras}</b> lista do que falta pagar · <b>{pix_codigo}</b> Pix copia e cola com o valor do saldo · <b>{pix}</b> sua chave (a linha some se não houver chave)</p>
     <label style="margin-top:14px">Como vai aparecer</label>
     <div id="msg_prev" class="prev">${esc(exemploCobranca())}</div>
     <div class="row" style="margin-top:12px"><button class="b s sm" onclick="restauraMsg()">Restaurar texto padrão</button></div></details>
@@ -775,6 +782,7 @@ function fiado(){
     <span class="tag ${c.saldo>0.009?'low':'ok'}">${c.saldo>0.009?'deve '+R(c.saldo):c.saldo<-0.009?'crédito '+R(-c.saldo):'quitado'}</span>
     <span class="right mut">Comprou ${R(c.vendido)} · Pagou ${R(c.pago)}</span></div>
     ${c.saldo>0.009?`<div class="row" style="margin-top:10px"><button class="b wa sm" onclick="cobrar('${esc(c.nome).replace(/'/g,'&#39;')}')">Cobrar no WhatsApp</button>
+      <button class="b s sm" onclick="mostraPix(${c.saldo.toFixed(2)},'Saldo de '+${JSON.stringify(c.nome).replace(/"/g,'&quot;')})">QR Pix do saldo</button>
       ${cobrancaDe(c.nome)?`<span class="mut" style="font-size:13px">última cobrança: ${cobrancaDe(c.nome).split('-').reverse().join('/')}</span>`:''}</div>`:''}
     <div class="tw"><table style="margin-top:8px">
     ${[...c.vendas.map(v=>({d:v.data,t:'Compra: '+v.itens.map(i=>i.qtd+'× '+esc(i.nome)).join(', '),v:v.total,c:1})),
@@ -796,6 +804,60 @@ function foneWa(t){
   if(d.length===10||d.length===11)d='55'+d;
   return d.length>=12&&d.length<=13?d:'';
 }
+/* ---------- PIX (QR Code com valor) ---------- */
+function crc16(str){let c=0xFFFF;for(let i=0;i<str.length;i++){c^=str.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=(c&0x8000)?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
+const semAcento=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9 ]/g,'').trim();
+function chavePix(k){
+  k=String(k||'').trim();
+  if(!k)return '';
+  if(k.includes('@'))return k.toLowerCase();
+  if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k))return k.toLowerCase();
+  const d=k.replace(/\D/g,'');
+  if(k.startsWith('+'))return '+'+d;                 // telefone já com código do país
+  return d||k;                                       // CPF/CNPJ (só números) ou telefone sem +55: veja nota na tela
+}
+function brcode(chave,valor,txid){
+  const f=(id,v)=>id+String(v.length).padStart(2,'0')+v;
+  const k=chavePix(chave);if(!k)return '';
+  const conta=f('00','br.gov.bcb.pix')+f('01',k);
+  const nome=(semAcento(db.config.pixNome||'Aura Parfum').toUpperCase()||'AURA PARFUM').slice(0,25);
+  const cidade=(semAcento(db.config.pixCidade||'Brasil').toUpperCase()||'BRASIL').slice(0,15);
+  const v=Math.round((+valor||0)*100)/100;
+  const base=f('00','01')+f('01','11')+f('26',conta)+f('52','0000')+f('53','986')+(v>0?f('54',v.toFixed(2)):'')+f('58','BR')+f('59',nome)+f('60',cidade)+f('62',f('05',(txid||'***').replace(/[^A-Za-z0-9]/g,'').slice(0,25)||'***'))+'6304';
+  return base+crc16(base);
+}
+function qrSvg(texto){
+  const q=qrcode(0,'M');q.addData(texto);q.make();
+  return q.createSvgTag({cellSize:4,margin:2,scalable:true});
+}
+let pixCtx=null;
+function mostraPix(valor,titulo){
+  pixCtx={valor,titulo};
+  const k=db.config.pix,v=Math.round((+valor||0)*100)/100;
+  let el=document.getElementById('pixm');if(!el){el=document.createElement('div');el.id='pixm';el.className='pixm';el.onclick=e=>{if(e.target===el)fechaPix()};document.body.appendChild(el)}
+  if(!k){
+    el.innerHTML=`<div class="pixc"><h3>Chave Pix</h3><p class="mut">Informe a chave Pix da conta que vai receber (a mesma do Mercado Pago).</p>
+      <input id="pix_k" placeholder="CPF, e-mail, telefone ou chave aleatória"><div class="row" style="margin-top:12px;justify-content:center"><button class="b" onclick="db.config.pix=$('#pix_k').value.trim();if(db.config.pix){save();mostraPix(pixCtx.valor,pixCtx.titulo)}">Salvar e gerar QR</button><button class="b s" onclick="fechaPix()">Cancelar</button></div></div>`;
+    return;
+  }
+  if(v<=0){toast('Informe um valor maior que zero');return}
+  const cod=brcode(k,v);
+  el.innerHTML=`<div class="pixc"><h3>${esc(titulo||'Pagar com Pix')}</h3><div class="val">${R(v)}</div>
+    <div id="pix_qr">${qrSvg(cod)}</div>
+    <code id="pix_cod">${esc(cod)}</code>
+    <div class="row" style="justify-content:center"><button class="b" onclick="copiaPix()">Copiar código Pix</button><button class="b s" onclick="fechaPix()">Fechar</button></div>
+    <p class="mut" style="font-size:12px;margin:10px 0 0">Chave: ${esc(k)} · o cliente escaneia ou usa "Pix copia e cola". Confirme o recebimento no Mercado Pago.</p></div>`;
+}
+function fechaPix(){const el=document.getElementById('pixm');if(el)el.remove()}
+async function copiaPix(){
+  const t=document.getElementById('pix_cod').textContent;
+  try{await navigator.clipboard.writeText(t);toast('Código copiado ✓')}
+  catch(e){const r=document.createRange();r.selectNodeContents(document.getElementById('pix_cod'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);toast('Selecionado: toque em copiar')}
+}
+function pixVenda(){
+  const sub=cart.reduce((s,i)=>s+i.preco*i.qtd,0),desc=Math.min(sub,Math.max(0,num(vf.desc)));
+  mostraPix(sub-desc,'Pagar com Pix');
+}
 function emAberto(c){ // abate os pagamentos das compras mais antigas primeiro
   let pago=c.pago;const out=[];
   [...c.vendas].sort((a,b)=>a.data.localeCompare(b.data)||a.id-b.id).forEach(v=>{
@@ -805,7 +867,7 @@ function emAberto(c){ // abate os pagamentos das compras mais antigas primeiro
   });
   return out;
 }
-const MSG_PADRAO='Olá, {nome}! Tudo bem? 😊\nAqui é da Aura Parfum. Passando para lembrar do seu saldo em aberto: *{saldo}*.\n\n{compras}\n\nVocê pode pagar via Pix: {pix}\n\nSe já pagou, é só me avisar que eu atualizo por aqui. Obrigada!';
+const MSG_PADRAO='Olá, {nome}! Tudo bem? 😊\nAqui é da Aura Parfum. Passando para lembrar do seu saldo em aberto: *{saldo}*.\n\n{compras}\n\nPague por Pix copia e cola (já com o valor):\n{pix_codigo}\n\nOu pela chave: {pix}\n\nSe já pagou, é só me avisar que eu atualizo por aqui. Obrigada!';
 function montaMsg(c,tpl){
   tpl=tpl||db.config.msg||MSG_PADRAO;
   const compras=emAberto(c).map(({v,resta})=>{
@@ -814,8 +876,8 @@ function montaMsg(c,tpl){
     return `• ${v.data.split('-').reverse().join('/')}: ${it}${parc}`;
   }).join('\n');
   const pix=db.config.pix||'';
-  const vals={nome:c.nome.split(' ')[0],nome_completo:c.nome,saldo:R(c.saldo),compras,pix};
-  return tpl.split('\n').filter(l=>pix||!l.includes('{pix}'))   // sem Pix cadastrado, some a linha do Pix
+  const vals={nome:c.nome.split(' ')[0],nome_completo:c.nome,saldo:R(c.saldo),compras,pix,pix_codigo:pix?brcode(pix,c.saldo):''};
+  return tpl.split('\n').filter(l=>pix||!/\{pix(_codigo)?\}/.test(l))   // sem Pix cadastrado, some a linha do Pix
     .join('\n').replace(/\{(\w+)\}/g,(m,k)=>k in vals?vals[k]:m).replace(/\n{3,}/g,'\n\n').trim();
 }
 function exemploCobranca(){
