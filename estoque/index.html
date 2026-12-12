@@ -2370,6 +2370,9 @@ button.sm small{opacity:.7}
 .pixc .val{font-size:30px;font-weight:700;margin:4px 0 10px;color:var(--gold-d)}
 .pixc svg,.pixc img{user-select:none;-webkit-user-select:none;width:230px;height:230px;max-width:100%}
 .pixc code{display:block;word-break:break-all;font-size:11px;background:#f6f2ec;border-radius:8px;padding:8px;margin:10px 0;text-align:left;max-height:70px;overflow:auto}
+.fintab{width:100%;border-collapse:collapse}.fintab td{padding:8px 0;border-top:1px solid var(--line)}.fintab tr:first-child td{border-top:0}
+.fintab td.n{white-space:nowrap;padding-left:12px}
+.fintab .tot td{font-weight:700;border-top:2px solid var(--gold)}
 .ped{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:#fffdf9}
 .ped h3{font-family:var(--serif);font-size:20px}
 .pit{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
@@ -2459,7 +2462,8 @@ button.big{width:100%;padding:14px;font-size:16px}
  .b1{font-size:21px}.b2{font-size:8px}
  #st{display:none}
  nav{position:fixed;left:0;right:0;bottom:0;margin:0;gap:0;background:#1f1a17;border-top:2px solid var(--gold);padding:4px 4px calc(4px + env(safe-area-inset-bottom));z-index:30;justify-content:space-around}
- nav button{flex:1;flex-direction:column;gap:2px;padding:7px 0;font-size:9px;border-radius:8px;min-width:0;letter-spacing:-.1px}
+ nav{overflow-x:auto;justify-content:flex-start;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+ nav button{flex:1 0 50px;flex-direction:column;gap:2px;padding:7px 0;font-size:9px;border-radius:8px;min-width:0;letter-spacing:-.1px}
  .chips button{padding:6px 10px;font-size:12.5px}
  nav button svg{width:21px;height:21px}
  nav button.on{box-shadow:none}
@@ -2487,7 +2491,7 @@ button.big{width:100%;padding:14px;font-size:16px}
 const KEY='auraparfum_estoque_v1';
 const uid=()=>Date.now()*100+Math.floor(Math.random()*100); // ids únicos mesmo com 2 pessoas criando ao mesmo tempo
 let db=load();
-const TAB_OK=['painel','produtos','venda','encomendas','vendas','clientes','fiado','dados'];
+const TAB_OK=['painel','produtos','venda','encomendas','vendas','clientes','fiado','financas','dados'];
 let tab=TAB_OK.includes(location.hash.slice(1))?location.hash.slice(1):'painel';
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TAB_OK.includes(h)&&h!==tab&&typeof render==='function')go(h)});
 let cart=[];
@@ -2624,15 +2628,19 @@ venda:'<path d="M6 7h12l1 13H5z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
 vendas:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
 encomendas:'<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
 clientes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3.2-6 6.5-6s6 2 6.5 6"/><path d="M16 5a3.5 3.5 0 0 1 0 6.5M18 14c2 .6 3.3 2.4 3.5 6"/>',
+financas:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
 fiado:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 dados:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'};
-const TABS=[['painel','Painel'],['produtos','Produtos'],['venda','Vender'],['encomendas','Encomendas'],['vendas','Vendas'],['clientes','Clientes'],['fiado','Fiado'],['dados','Backup']];
+const TABS_ALL=[['painel','Painel'],['produtos','Produtos'],['venda','Vender'],['encomendas','Encomendas'],['vendas','Vendas'],['clientes','Clientes'],['fiado','Fiado'],['financas','Finanças'],['dados','Backup']];
+const souDono=()=>!!user&&dono===user.id;   // Finanças só existe para a conta dona
 function render(){
   pendingRender=false;
+  const TABS=TABS_ALL.filter(([k])=>k!=='financas'||souDono());
+  if(!TABS.some(([k])=>k===tab))tab='painel';
   $('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg><span>${n}</span></button>`).join('');
-  $('#app').innerHTML=({painel,produtos,venda,encomendas,vendas,clientes,fiado,dados})[tab]();
+  $('#app').innerHTML=({painel,produtos,venda,encomendas,vendas,clientes,fiado,financas,dados})[tab]();
 }
-function go(t){tab=t;render();if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t)}
+function go(t){tab=t;if(t==='financas')finLoaded=false;render();if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t)}
 
 /* ---------- GÊNERO ---------- */
 const GEN=[['masculino','Masculino'],['feminino','Feminino'],['unissex','Unissex']];
@@ -3262,6 +3270,84 @@ function recebe(nome){
 function delPgto(id){
   if(!confirm('Remover este pagamento?'))return;
   db.pagamentos=db.pagamentos.filter(p=>p.id!==id);save();render();
+}
+
+/* ---------- FINANÇAS (só a conta dona; lançamentos ficam em tabela privada) ---------- */
+let fin=[],finLoaded=false,finMes=hoje().slice(0,7),finErro='';
+const FIN_CATS=['Compra de estoque','Embalagem e frascos','Marketing e anúncios','Frete e entrega','Taxas e tarifas','Retirada pessoal','Outros'];
+const CAT_ESTOQUE='Compra de estoque';
+async function carregaFin(){
+  const {data,error}=await sb.from('lancamentos').select('id,data,tipo,categoria,descricao,valor').order('data',{ascending:false}).order('id',{ascending:false});
+  finErro=error?'Não consegui carregar os lançamentos ('+error.message+').':'';
+  fin=(data||[]).map(x=>({...x,valor:+x.valor}));
+  if(tab==='financas'&&!/INPUT|SELECT/.test((document.activeElement||{}).tagName||''))render();
+}
+function resumoFin(m){
+  const vs=db.vendas.filter(v=>v.data.startsWith(m)),ls=fin.filter(l=>l.data.startsWith(m));
+  const soma=a=>a.reduce((n,x)=>n+x,0);
+  const fat=soma(vs.map(v=>v.total)),lucro=soma(vs.map(v=>v.lucro)),custo=fat-lucro;
+  const aVista=soma(vs.filter(v=>!v.fiado).map(v=>v.total)),fiadoMes=soma(vs.filter(v=>v.fiado).map(v=>v.total));
+  const recFiado=soma(db.pagamentos.filter(p=>p.data.startsWith(m)).map(p=>p.valor));
+  const outrasEnt=soma(ls.filter(l=>l.tipo==='entrada').map(l=>l.valor));
+  const saidas=ls.filter(l=>l.tipo==='saida'),totSaidas=soma(saidas.map(l=>l.valor));
+  const despOper=soma(saidas.filter(l=>l.categoria!==CAT_ESTOQUE).map(l=>l.valor)),compraEst=totSaidas-despOper;
+  return {vs,ls,fat,lucro,custo,aVista,fiadoMes,recFiado,outrasEnt,totSaidas,despOper,compraEst,
+    resultado:lucro+outrasEnt-despOper,caixa:aVista+recFiado+outrasEnt-totSaidas,
+    porCat:Object.entries(saidas.reduce((o,l)=>(o[l.categoria]=(o[l.categoria]||0)+l.valor,o),{})).sort((a,b)=>b[1]-a[1])};
+}
+const mesNome=m=>{const [y,mm]=m.split('-'),n=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][+mm-1];return n[0].toUpperCase()+n.slice(1)+' de '+y};
+function financas(){
+  if(!souDono())return '<div class="card"><p class="mut">Esta área é restrita ao dono da conta.</p></div>';
+  if(!finLoaded){finLoaded=true;carregaFin()}
+  const x=resumoFin(finMes),verde=n=>n<0?'var(--red)':'var(--green)';
+  return `<div class="card"><div class="row" style="gap:8px">
+    <button class="b s sm" onclick="finMes=mv_(-1);render()" aria-label="mês anterior">‹</button>
+    <h2 style="margin:0;flex:1;text-align:center">${mesNome(finMes)}</h2>
+    <button class="b s sm" onclick="finMes=mv_(1);render()" aria-label="próximo mês">›</button></div>
+    <p class="mut" style="margin:6px 0 0;text-align:center;font-size:12px">Visível só para você. Seus lançamentos ficam numa tabela privada, que a outra conta não lê.</p></div>
+  ${finErro?`<div class="card"><p style="color:var(--red)">${esc(finErro)}</p></div>`:''}
+  <div class="kpis">
+    <div class="kpi"><small>Vendas do mês</small><b>${R(x.fat)}</b></div>
+    <div class="kpi"><small>Lucro das vendas</small><b>${R(x.lucro)}</b></div>
+    <div class="kpi"><small>Despesas</small><b>${R(x.despOper)}</b></div>
+    <div class="kpi"><small>Resultado do mês</small><b style="color:${verde(x.resultado)}">${R(x.resultado)}</b></div></div>
+  <div class="card"><h2>Caixa do mês</h2>
+    <table class="fintab"><tr><td>Vendas recebidas na hora</td><td class="n">${R(x.aVista)}</td></tr>
+    <tr><td>Fiado recebido</td><td class="n">${R(x.recFiado)}</td></tr>
+    <tr><td>Outras entradas</td><td class="n">${R(x.outrasEnt)}</td></tr>
+    <tr><td>Saídas (despesas + compra de estoque)</td><td class="n" style="color:var(--red)">− ${R(x.totSaidas)}</td></tr>
+    <tr class="tot"><td>Saldo do caixa</td><td class="n" style="color:${verde(x.caixa)}">${R(x.caixa)}</td></tr></table>
+    <p class="mut" style="font-size:12px;margin:8px 0 0">Vendido no fiado este mês (ainda não recebido): <b>${R(x.fiadoMes)}</b>. O <b>resultado</b> usa o lucro das vendas menos as despesas; a compra de estoque entra só no caixa, para não contar duas vezes (o custo dos perfumes já está no lucro).</p></div>
+  ${x.porCat.length?`<div class="card"><h2>Saídas por categoria</h2><table class="fintab">${x.porCat.map(([c,v])=>`<tr><td>${esc(c)}</td><td class="n">${R(v)}</td></tr>`).join('')}</table></div>`:''}
+  <details class="card fold" ${innerWidth>760?'open':''}><summary>Novo lançamento</summary>
+  <form onsubmit="salvaLanc(event)"><div class="grid">
+    <div><label>Tipo</label><select id="l_tipo"><option value="saida">Saída (gasto)</option><option value="entrada">Entrada (outro dinheiro que entrou)</option></select></div>
+    <div><label>Data</label><input id="l_data" type="date" value="${finMes===hoje().slice(0,7)?hoje():finMes+'-01'}" required></div>
+    <div><label>Categoria</label><input id="l_cat" list="dl_fcat" value="Outros" required><datalist id="dl_fcat">${FIN_CATS.map(c=>`<option value="${c}">`).join('')}</datalist></div>
+    <div><label>Descrição</label><input id="l_desc" placeholder="ex.: essência 1 litro"></div>
+    <div><label>Valor (R$)</label><input id="l_val" inputmode="decimal" required placeholder="0,00"></div>
+    <div class="row"><button class="b">Lançar</button></div></div></form></details>
+  <div class="card"><h2>Lançamentos do mês (${x.ls.length})</h2>
+    ${x.ls.length?`<div class="tw"><table class="rt"><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class="n">Valor</th><th></th></tr>
+    ${x.ls.map(l=>`<tr><td class="ttl">${l.data.split('-').reverse().join('/')}</td><td data-l="Categoria">${esc(l.categoria)}</td><td data-l="Descrição">${esc(l.descricao)||'—'}</td>
+      <td class="n" data-l="Valor" style="color:${l.tipo==='saida'?'var(--red)':'var(--green)'}">${l.tipo==='saida'?'−':'+'} ${R(l.valor)}</td>
+      <td class="n act"><button class="b d sm" onclick="delLanc(${l.id})">✕</button></td></tr>`).join('')}</table></div>`:'<p class="mut">Nenhum lançamento neste mês.</p>'}</div>`;
+}
+const mv_=d=>{const dt=new Date(+finMes.slice(0,4),+finMes.slice(5)-1+d,1);return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')};
+async function salvaLanc(ev){
+  ev.preventDefault();
+  const valor=num($('#l_val').value);
+  if(valor<=0){toast('Informe um valor maior que zero');return}
+  const row={tipo:$('#l_tipo').value,data:$('#l_data').value,categoria:$('#l_cat').value.trim()||'Outros',descricao:$('#l_desc').value.trim(),valor};
+  const {error}=await sb.from('lancamentos').insert(row);
+  if(error){toast('Não salvou: '+error.message);return}
+  finMes=row.data.slice(0,7);toast('Lançamento salvo ✓');finLoaded=false;render();
+}
+async function delLanc(id){
+  if(!confirm('Excluir este lançamento?'))return;
+  const {error}=await sb.from('lancamentos').delete().eq('id',id);
+  if(error){toast('Não excluiu: '+error.message);return}
+  fin=fin.filter(l=>l.id!==id);render();
 }
 
 /* ---------- BACKUP ---------- */
