@@ -2699,6 +2699,7 @@ function painel(){
     <div class="kpi"><small>A receber (fiado)</small><b>${R(devedores().reduce((s,c)=>s+Math.max(0,c.saldo),0))}</b></div>
     <div class="kpi"><small>Estoque (a custo)</small><b>${R(valorEst)}</b></div>
   </div>
+  ${(()=>{const l=cobrarHoje();return l.length?`<div class="card" style="border-color:var(--gold);cursor:pointer" onclick="go('fiado')"><h2 style="margin:0">Cobrar hoje (${l.length}) · ${R(l.reduce((s,x)=>s+x.vencido,0))}</h2><p class="mut" style="margin:4px 0 0;font-size:13px">${l.slice(0,3).map(x=>esc(x.c.nome)).join(', ')}${l.length>3?' e mais '+(l.length-3):''} · toque para ver</p></div>`:''})()}
   <div class="card"><h2>Estoque baixo</h2>
   ${baixos.length?`<div class="tw"><table><tr><th>Produto</th><th class="n">Estoque</th><th class="n">Mínimo</th></tr>
     ${baixos.map(p=>`<tr><td>${esc(p.nome)} <span class="mut">${esc(p.ml)}ml</span></td><td class="n"><span class="tag low">${p.estoque}</span></td><td class="n">${p.minimo}</td></tr>`).join('')}</table></div>`
@@ -2903,10 +2904,13 @@ function venda(){
         ?`<input id="v_cli" autocomplete="off" placeholder="Digite o nome para buscar (vazio = sem cliente)" value="${esc(vf.cli)}" oninput="vf.modo='existente';vf.cli=this.value;dicaCli()" onfocus="dicaCli()"><div id="v_sug" class="sugl">${sugCliHtml()}</div><small id="v_dica" class="mut">${dicaCliTxt()}</small>`
         :`<div class="grid"><div><input id="v_cli" autocomplete="off" placeholder="Nome do cliente novo" value="${esc(vf.cli)}" oninput="vf.cli=this.value"></div><div><input id="v_tel" inputmode="tel" placeholder="Telefone / WhatsApp (opcional)" value="${esc(vf.tel||'')}" oninput="vf.tel=this.value"></div></div><small class="mut">Será cadastrado na sua lista de clientes ao finalizar.</small>`}
     </div>
-    <div><label>Pagamento</label><select id="v_pg" onchange="vf.pg=this.value">${PAGTOS.map(x=>`<option ${vf.pg===x?'selected':''}>${x}</option>`).join('')}</select></div>
+    <div><label>Pagamento</label><select id="v_pg" onchange="vf.pg=this.value;render()">${PAGTOS.map(x=>`<option ${vf.pg===x?'selected':''}>${x}</option>`).join('')}</select></div>
     <div><label>Desconto (R$)</label><input id="v_desc" inputmode="decimal" value="${esc(vf.desc)}" oninput="vf.desc=this.value;totalVenda()"></div>
     <div><label>Data</label><input id="v_data" type="date" value="${vf.data||hoje()}" onchange="vf.data=this.value"></div>
   </div>
+  ${vf.pg==='Fiado'?`<div class="grid" style="margin-top:10px"><div><label>Parcelas</label><select id="v_parc" onchange="vf.parc=+this.value;render()">${[1,2,3,4,5,6,8,10,12].map(n=>`<option value="${n}" ${(vf.parc||1)===n?'selected':''}>${n===1?'À vista na data (1x)':n+'x (mensais)'}</option>`).join('')}</select></div>
+    <div><label>${(vf.parc||1)>1?'Vencimento da 1ª parcela':'Vencimento'}</label><input id="v_venc" type="date" value="${vf.venc1||addDias(vf.data||hoje(),db.config.prazoFiado??30)}" onchange="vf.venc1=this.value;render()"></div></div>
+    <p class="mut" style="font-size:12px;margin:6px 0 0">${resumoParc(tot)}</p>`:''}
   <p class="total">Total <b id="v_tot">${R(tot)}</b></p>
   <div class="row" style="gap:10px"><button class="b big" onclick="fechaVenda()" style="flex:1">Finalizar venda</button><button class="b s big" onclick="pixVenda()" style="flex:0 0 auto">QR Pix</button></div>`
   :'<p class="mut">Toque nos perfumes acima para montar a venda.</p>'}</div>
@@ -2959,7 +2963,7 @@ function fechaVenda(){
   itens.forEach(i=>{prod(i.pid).estoque-=i.qtd});
   if(nomeCli&&!jaExiste)db.clientes.push({id:uid(),nome:nomeCli,tel:telCli,obs:''});
   db.vendas.push({id:uid(),data:$('#v_data').value||hoje(),cliente:ex_nome(nomeCli),pagto:$('#v_pg').value,
-    itens,desconto:desc,total:sub-desc,lucro:sub-desc-custo,fiado:$('#v_pg').value==='Fiado'});
+    itens,desconto:desc,total:sub-desc,lucro:sub-desc-custo,fiado:$('#v_pg').value==='Fiado',...($('#v_pg').value==='Fiado'?{parcelas:geraParcelas(sub-desc,vf.parc||1,($('#v_venc')||{}).value||addDias($('#v_data').value||hoje(),db.config.prazoFiado??30))}:{})});
   const enc=db.encomendas.find(e=>e.id===vf.enc&&e.status!=='entregue');
   if(enc&&ckey(enc.cliente)===ckey(nomeCli)){
     enc.itens.forEach(i=>{if(!i.ok&&i.pid&&itens.some(v=>v.pid===i.pid))i.ok=true});
@@ -3319,6 +3323,74 @@ function delCli(id){
 
 /* ---------- FIADO ---------- */
 const ckey=n=>String(n||'').trim().toLowerCase();
+/* ---------- VENCIMENTOS E PARCELAS DO FIADO ---------- */
+const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+const addMeses=(iso,k)=>{const [y,m,dd]=iso.split('-').map(Number);const t=new Date(Date.UTC(y,m-1+k,1,12));const ult=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0,12)).getUTCDate();t.setUTCDate(Math.min(dd,ult));return t.toISOString().slice(0,10)};
+const diasEntre=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
+const dmy=iso=>iso.split('-').reverse().join('/');
+function geraParcelas(total,n,primeiro){
+  const cent=Math.round(total*100),base=Math.floor(cent/n);
+  return Array.from({length:n},(_,i)=>({venc:addMeses(primeiro,i),valor:(i===n-1?cent-base*(n-1):base)/100}));
+}
+function resumoParc(tot){
+  const n=vf.parc||1,v1=vf.venc1||addDias(vf.data||hoje(),db.config.prazoFiado??30);
+  if(tot<=0)return '';
+  return n===1?`Vence em ${dmy(v1)}.`:`${n}× de ${R(tot/n)} · 1ª em ${dmy(v1)}, as demais a cada mês.`;
+}
+// parcelas de um cliente, com o que já foi pago abatido das mais antigas (FIFO)
+function parcelasCli(c){
+  const ps=[];
+  c.vendas.forEach(v=>{
+    const pr=db.config.prazoFiado??30;
+    (v.parcelas&&v.parcelas.length?v.parcelas:[{venc:addDias(v.data,pr),valor:v.total}]).forEach((x,i)=>ps.push({v,i,n:(v.parcelas||[1]).length,venc:x.venc,valor:x.valor}))});
+  ps.sort((a,b)=>a.venc.localeCompare(b.venc)||a.v.id-b.v.id);
+  let resto=c.pago;
+  ps.forEach(x=>{const u=Math.min(x.valor,Math.max(0,resto));resto-=u;x.pago=+u.toFixed(2);x.aberto=+(x.valor-u).toFixed(2)});
+  return ps;
+}
+function fiadoResumo(c){
+  const h=hoje(),ab=parcelasCli(c).filter(x=>x.aberto>0.009);
+  const venc=ab.filter(x=>x.venc<=h);
+  return {abertas:ab,vencido:+venc.reduce((s,x)=>s+x.aberto,0).toFixed(2),atraso:venc.length?diasEntre(venc[0].venc,h):0,proxima:ab.find(x=>x.venc>h)};
+}
+function cobrarHoje(){
+  return devedores().filter(c=>c.saldo>0.009).map(c=>({c,...fiadoResumo(c)})).filter(x=>x.vencido>0.009)
+    .sort((a,b)=>((cobrancaDe(a.c.nome)===hoje())-(cobrancaDe(b.c.nome)===hoje()))||b.atraso-a.atraso||b.vencido-a.vencido);
+}
+function cobrarHojeHtml(){
+  const l=cobrarHoje();
+  if(!l.length)return `<div class="card"><h2 style="margin:0 0 4px">Cobrar hoje</h2><p class="mut" style="margin:0">Nada vencido. Tudo em dia 🎉</p></div>`;
+  const tot=l.reduce((s,x)=>s+x.vencido,0);
+  return `<div class="card" style="border-color:var(--gold)"><h2 style="margin:0 0 4px">Cobrar hoje (${l.length}) · ${R(tot)}</h2>
+  <p class="mut" style="margin:0 0 8px;font-size:13px">Clientes com parcelas vencidas ou que vencem hoje, da mais atrasada para a mais recente.</p>
+  ${l.map(({c,vencido,atraso})=>{const nm=esc(c.nome).replace(/'/g,'&#39;'),feito=cobrancaDe(c.nome)===hoje();
+   return `<div style="border-top:1px solid var(--line);padding:10px 0"><div class="row"><b>${esc(c.nome)}</b>
+    <span class="tag ${atraso>0?'low':'ok'}" style="background:${atraso>0?'':'#fff3d6'}">${atraso>0?atraso+' dia'+(atraso>1?'s':'')+' de atraso':'vence hoje'}</span>
+    <span class="right"><b>${R(vencido)}</b></span></div>
+    <div class="row" style="margin-top:8px"><button class="b wa sm" onclick="cobrar('${nm}')">${feito?'Cobrar de novo':'Cobrar no WhatsApp'}</button>
+    <button class="b s sm" onclick="mudaVencCli('${nm}')">Prorrogar</button>${feito?'<span class="mut" style="font-size:13px">✓ cobrado hoje</span>':''}</div></div>`}).join('')}</div>`;
+}
+function mudaVenc(vid,i){
+  const v=db.vendas.find(x=>x.id===vid);if(!v)return;
+  if(!v.parcelas)v.parcelas=[{venc:addDias(v.data,db.config.prazoFiado??30),valor:v.total}];
+  const t=prompt('Novo vencimento (dd/mm/aaaa):',dmy(v.parcelas[i].venc));if(t===null)return;
+  const m=t.trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);if(!m){toast('Data inválida. Use dd/mm/aaaa');return}
+  let [,d,mo,y]=m;y=y.length===2?'20'+y:y;const iso=`${y}-${mo.padStart(2,'0')}-${d.padStart(2,'0')}`;
+  if(isNaN(new Date(iso+'T12:00:00'))||+mo>12||+d>31){toast('Data inválida');return}
+  v.parcelas[i].venc=iso;save();toast('Vencimento alterado ✓');render();
+}
+function mudaVencCli(nome){
+  const c=devedores().find(x=>ckey(x.nome)===ckey(nome));if(!c)return;
+  const x=fiadoResumo(c).abertas[0];if(x)mudaVenc(x.v.id,x.i);
+}
+function parcelasHtml(c){
+  const r=fiadoResumo(c);if(!r.abertas.length)return '';
+  const h=hoje();
+  return `<div style="margin-top:8px;font-size:13px"><b>Parcelas em aberto</b>${r.abertas.map(x=>{const at=x.venc<h,hj=x.venc===h;
+   return `<div class="row" style="padding:3px 0;gap:8px"><span class="tag ${at?'low':'ok'}" style="${hj?'background:#fff3d6':''}">${at?'vencida':hj?'vence hoje':'a vencer'}</span>
+   ${dmy(x.venc)} · <b>${R(x.aberto)}</b>${x.n>1?` <span class="mut">(parcela ${x.i+1}/${x.n})</span>`:''}${x.pago>0?` <span class="mut">(já pago ${R(x.pago)})</span>`:''}
+   <button class="b s sm" style="margin-left:auto" onclick="mudaVenc(${x.v.id},${x.i})">Mudar data</button></div>`}).join('')}</div>`;
+}
 function devedores(){
   const m={};
   const get=n=>m[ckey(n)]||(m[ckey(n)]={nome:String(n).trim(),vendido:0,pago:0,vendas:[],pgtos:[]});
@@ -3331,10 +3403,14 @@ function fiado(){
   const aberto=cs.filter(c=>c.saldo>0.009);
   const total=aberto.reduce((s,c)=>s+c.saldo,0);
   return `<div class="kpis"><div class="kpi"><small>Total a receber</small><b>${R(total)}</b></div>
-    <div class="kpi"><small>Clientes devendo</small><b>${aberto.length}</b></div></div>
+    <div class="kpi"><small>Clientes devendo</small><b>${aberto.length}</b></div>
+    <div class="kpi"><small>Vencido</small><b>${R(aberto.reduce((s,c)=>s+fiadoResumo(c).vencido,0))}</b></div></div>
+  ${cobrarHojeHtml()}
   <details class="card fold" ${cfgOpen?'open':''} ontoggle="cfgOpen=this.open"><summary>Mensagem de cobrança</summary>
     <label>Chave Pix (entra no lugar de {pix})</label>
     <input value="${esc(db.config.pix)}" placeholder="CPF, e-mail, telefone ou chave aleatória" onchange="db.config.pix=this.value.trim();save();toast('Chave Pix salva');document.getElementById('msg_prev').textContent=exemploCobranca()">
+    <label style="margin-top:14px">Prazo padrão do fiado (dias até vencer)</label>
+    <input type="number" min="0" max="365" style="max-width:120px" value="${db.config.prazoFiado??30}" onchange="db.config.prazoFiado=Math.max(0,Math.min(365,Math.round(+this.value||0)));save();toast('Prazo salvo');render()">
     <label style="margin-top:14px">Texto (use *negrito* do WhatsApp e os campos abaixo)</label>
     <textarea id="msg_tpl" rows="9" oninput="document.getElementById('msg_prev').textContent=exemploCobranca()" onchange="salvaMsg(this)">${esc(db.config.msg||MSG_PADRAO)}</textarea>
     <p class="mut" style="font-size:12px;margin:6px 0 0">Campos: <b>{nome}</b> primeiro nome · <b>{nome_completo}</b> · <b>{saldo}</b> total devido · <b>{compras}</b> lista do que falta pagar · <b>{pix_codigo}</b> Pix copia e cola com o valor do saldo · <b>{pix}</b> sua chave (a linha some se não houver chave)</p>
@@ -3342,7 +3418,7 @@ function fiado(){
     <div id="msg_prev" class="prev">${esc(exemploCobranca())}</div>
     <div class="row" style="margin-top:12px"><button class="b s sm" onclick="restauraMsg()">Restaurar texto padrão</button></div></details>
   ${cs.length?campoBusca('fi_q','Buscar cliente…',fiQ,"fiQ=this.value;document.getElementById('fi_lista').innerHTML=fiadoCards(devedores())"):''}
-  <div id="fi_lista">${fiadoCards(cs)}</div>}`;
+  <div id="fi_lista">${fiadoCards(cs)}</div>`;
 }
 let cfgOpen=false,fiQ='';
 function fiadoCards(cs){
@@ -3353,13 +3429,14 @@ function fiadoCards(cs){
     ${c.saldo>0.009?`<div class="row" style="margin-top:10px"><button class="b wa sm" onclick="cobrar('${esc(c.nome).replace(/'/g,'&#39;')}')">Cobrar no WhatsApp</button>
       <button class="b s sm" onclick="mostraPix(${c.saldo.toFixed(2)},'Saldo de '+${JSON.stringify(c.nome).replace(/"/g,'&quot;')})">QR Pix do saldo</button>
       ${cobrancaDe(c.nome)?`<span class="mut" style="font-size:13px">última cobrança: ${cobrancaDe(c.nome).split('-').reverse().join('/')}</span>`:''}</div>`:''}
-    <div class="tw"><table style="margin-top:8px">
+    ${c.saldo>0.009?parcelasHtml(c):''}
+    <details style="margin-top:8px"><summary class="mut" style="cursor:pointer;font-size:13px">Histórico</summary><div class="tw"><table style="margin-top:8px">
     ${[...c.vendas.map(v=>({d:v.data,t:'Compra: '+v.itens.map(i=>i.qtd+'× '+esc(i.nome)).join(', '),v:v.total,c:1})),
        ...c.pgtos.map(p=>({d:p.data,t:'Pagamento ('+esc(p.forma)+')',v:p.valor,id:p.id}))]
       .sort((a,b)=>b.d.localeCompare(a.d)).map(x=>`<tr><td>${x.d.split('-').reverse().join('/')}</td><td>${x.t}</td>
       <td class="n" style="color:${x.c?'var(--red)':'var(--green)'}">${x.c?'+':'−'}${R(x.v)}</td>
       <td class="n">${x.id?`<button class="b d sm" onclick="delPgto(${x.id})">✕</button>`:''}</td></tr>`).join('')}
-    </table></div>
+    </table></div></details>
     <div class="row" style="margin-top:10px"><input id="pg_${esc(ckey(c.nome)).replace(/ /g,'_')}" inputmode="decimal" placeholder="Valor recebido" style="max-width:150px" value="${c.saldo>0.009?c.saldo.toFixed(2).replace('.',','):''}">
     <select id="fm_${esc(ckey(c.nome)).replace(/ /g,'_')}" style="max-width:160px"><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select>
     <button class="b sm" onclick="recebe('${esc(c.nome).replace(/'/g,'&#39;')}')">Registrar pagamento</button></div></div>`).join('')
