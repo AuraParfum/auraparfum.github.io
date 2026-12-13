@@ -2419,6 +2419,7 @@ details.fold[open]>summary{margin-bottom:14px}
 .thumb img,.timg img{width:100%;height:100%;object-fit:contain;background:#fff;display:block}   /* mostra a foto inteira, sem cortar o frasco */
 .thumb.big{width:96px;height:96px;cursor:default}
 .pn{display:flex;gap:12px;align-items:center}
+.tinfo{position:absolute;top:8px;left:8px;z-index:2;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.94);border:1px solid var(--gold);color:var(--gold-d);display:flex;align-items:center;justify-content:center;font:italic 700 16px Georgia,serif;box-shadow:0 1px 4px rgba(0,0,0,.15)}
 .timg{width:100%;aspect-ratio:1/1;height:auto;border-radius:9px;background:#f3ede3;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#b9aa8f;margin-bottom:2px}
 .timg svg{width:34px;height:34px}
 .filebtn{cursor:pointer;display:inline-block;margin:0!important;padding:8px 14px;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)!important}
@@ -2761,6 +2762,12 @@ function produtos(){
     <div><label>Preço de venda (R$)</label><input id="f_preco" inputmode="decimal" required value="${p?p.preco:''}"></div>
     ${p?'':`<div><label>Estoque inicial</label><input id="f_est" inputmode="numeric" value="0"></div>`}
     <div><label>Estoque mínimo</label><input id="f_min" inputmode="numeric" value="${p?p.minimo:2}"></div>
+    <div style="grid-column:1/-1;margin-top:6px"><label style="font-weight:700">Ficha do perfume <span class="mut" style="font-weight:400">(aparece no catálogo online e na tela de vender)</span></label></div>
+    <div><label>Notas de topo</label><input id="f_topo" placeholder="ex.: bergamota, limão" value="${esc(p?.topo)}"></div>
+    <div><label>Notas de coração</label><input id="f_cora" placeholder="ex.: lavanda, jasmim" value="${esc(p?.coracao)}"></div>
+    <div><label>Notas de fundo</label><input id="f_fundo" placeholder="ex.: âmbar, baunilha" value="${esc(p?.fundo)}"></div>
+    <div><label>Frase de venda</label><input id="f_frase" maxlength="120" placeholder="ex.: Fresco e marcante para o dia a dia" value="${esc(p?.frase)}"></div>
+    <div style="grid-column:1/-1"><label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="f_pub" style="width:auto;margin:0" ${p?.publico===false?'':'checked'}> Mostrar no catálogo online</label></div>
     <div class="row"><button class="b">${p?'Salvar':'Adicionar'}</button>${p?'<button type="button" class="b s" onclick="cancelaProd()">Cancelar</button>':''}</div>
   </div></form></details>
   <div class="card"><h2>Produtos (${db.produtos.length})</h2>
@@ -2775,12 +2782,34 @@ function produtos(){
       <button class="b s sm" onclick="entrada(${p.id})">+ Entrada</button>
       <button class="b s sm" onclick="editaProd(${p.id})">Editar</button>
       <button class="b d sm" onclick="delProd(${p.id})">✕</button></td></tr>`}).join('')||'<tr><td colspan="6" class="mut">Nenhum produto cadastrado.</td></tr>'}
-  </table></div></div>`;
+  </table></div></div>
+  ${cardCatalogo()}`;
 }
+const catCfg=()=>({ativo:false,whatsapp:'',titulo:'Aura Parfum',esgotados:true,...(db.config.catalogo||{})});
+const catUrl=()=>location.origin+location.pathname.replace(/estoque\/(index\.html)?$/,'')+'catalogo/';
+function setCat(k,v){db.config.catalogo={...catCfg(),[k]:v};save();toast('Salvo ✓');render()}
+function cardCatalogo(){
+  const c=catCfg(),pub=db.produtos.filter(p=>p.publico!==false&&(c.esgotados||p.estoque>0)).length;
+  return `<details class="card fold" ${catOpen?'open':''} ontoggle="catOpen=this.open"><summary>Catálogo online</summary>
+    <p class="mut" style="margin:0 0 10px;font-size:13px">Uma página pública com fotos, preços e botão de pedido pelo WhatsApp, para você mandar aos clientes. Mostra só nome, foto, preço e ficha: nunca custo, estoque exato ou clientes.</p>
+    <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" style="width:auto;margin:0" ${c.ativo?'checked':''} onchange="setCat('ativo',this.checked)"> Catálogo ligado</label>
+    <div class="grid" style="margin-top:10px">
+      <div><label>Título</label><input value="${esc(c.titulo)}" onchange="setCat('titulo',this.value.trim())"></div>
+      <div><label>Seu WhatsApp para receber pedidos</label><input inputmode="tel" placeholder="44 99999-0000" value="${esc(c.whatsapp)}" onchange="setCat('whatsapp',this.value.trim())"></div>
+      <div style="grid-column:1/-1"><label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" style="width:auto;margin:0" ${c.esgotados?'checked':''} onchange="setCat('esgotados',this.checked)"> Mostrar perfumes sem estoque como “sob encomenda”</label></div></div>
+    ${c.ativo?`<p style="margin:12px 0 4px;font-size:13px"><b>${pub}</b> perfume${pub===1?'':'s'} no catálogo. Link para enviar:</p>
+      <div class="prev" style="background:#f6f2ec;border-color:var(--line);word-break:break-all">${esc(catUrl())}</div>
+      <div class="row" style="margin-top:8px"><button class="b sm" onclick="copiaCat()">Copiar link</button><a class="b s sm" href="${esc(catUrl())}" target="_blank" rel="noopener" style="text-decoration:none">Abrir catálogo</a></div>
+      ${foneWa(c.whatsapp)?'':'<p style="color:var(--red);font-size:13px;margin:8px 0 0">Informe seu WhatsApp para o botão de pedido aparecer.</p>'}`:''}
+    <p class="mut" style="font-size:12px;margin:10px 0 0">Para tirar um perfume do catálogo, desmarque “Mostrar no catálogo online” na edição dele.</p></details>`;
+}
+let catOpen=false;
+async function copiaCat(){try{await navigator.clipboard.writeText(catUrl());toast('Link copiado ✓')}catch(e){prompt('Copie o link:',catUrl())}}
 async function salvaProd(e){
   e.preventDefault();
   const d={nome:$('#f_nome').value.trim(),marca:$('#f_marca').value.trim(),genero:$('#f_gen').value,ml:$('#f_ml').value.trim(),
-    custo:num($('#f_custo').value),preco:num($('#f_preco').value),minimo:Math.round(num($('#f_min').value))};
+    custo:num($('#f_custo').value),preco:num($('#f_preco').value),minimo:Math.round(num($('#f_min').value)),
+    topo:$('#f_topo').value.trim(),coracao:$('#f_cora').value.trim(),fundo:$('#f_fundo').value.trim(),frase:$('#f_frase').value.trim(),publico:$('#f_pub').checked};
   let antigo='';
   const ex=editId?prod(editId):null;
   if(pend){
@@ -2817,6 +2846,22 @@ function delProd(id){
 let vGen='',vQ='';
 let vf={cli:'',pg:'Pix',desc:'0',data:''};
 const PAGTOS=['Pix','Fiado','Dinheiro','Cartão de crédito','Cartão de débito','Outro'];
+const temFicha=p=>!!(p.topo||p.coracao||p.fundo||p.frase);
+function abreModal(html){
+  let el=document.getElementById('mdl');if(!el){el=document.createElement('div');el.id='mdl';el.className='pixm';el.onclick=e=>{if(e.target===el)fechaModal()};document.body.appendChild(el)}
+  el.innerHTML=`<div class="pixc" style="text-align:left">${html}</div>`;
+}
+function fechaModal(){const el=document.getElementById('mdl');if(el)el.remove()}
+function fichaProd(id){
+  const p=prod(id);if(!p)return;
+  const n=(t,v)=>v?`<p style="margin:6px 0"><b style="color:var(--gold-d)">${t}</b><br>${esc(v)}</p>`:'';
+  abreModal(`${p.foto?`<div style="text-align:center"><img src="${esc(p.foto)}" alt="" style="width:100%;max-width:260px;height:auto;aspect-ratio:1/1;object-fit:contain;background:#fff"></div>`:''}
+    <h3 style="margin-top:8px">${esc(p.nome)}</h3><div class="mut">${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''} ${tagGen(p.genero)}</div>
+    ${p.frase?`<p style="font-family:var(--serif);font-style:italic;font-size:18px;margin:8px 0">${esc(p.frase)}</p>`:''}
+    ${n('Notas de topo',p.topo)}${n('Notas de coração',p.coracao)}${n('Notas de fundo',p.fundo)}
+    <p style="font-size:22px;font-weight:700;color:var(--gold-d);margin:10px 0">${R(p.preco)}</p>
+    <div class="row">${p.estoque>0?`<button class="b" onclick="addCart(${p.id});fechaModal()">Adicionar ao carrinho</button>`:''}<button class="b s" onclick="fechaModal()">Fechar</button></div>`);
+}
 function tilesHtml(){
   const q=ckey(vQ);
   const lista=db.produtos.filter(p=>p.estoque>0&&(!vGen||p.genero===vGen)&&(!q||ckey(p.nome+' '+p.marca).includes(q)))
@@ -2824,7 +2869,7 @@ function tilesHtml(){
   if(!lista.length)return '<p class="mut" style="grid-column:1/-1">Nenhum perfume encontrado.</p>';
   const temFoto=db.produtos.some(p=>p.foto);
   return lista.map(p=>{const no=(cart.find(i=>i.pid===p.id)||{}).qtd||0;
-    return `<button class="tile" onclick="addCart(${p.id})">${no?`<span class="qty">${no}</span>`:''}${temFoto?`<span class="timg">${p.foto?`<img src="${esc(p.foto)}" loading="lazy" alt="">`:ICO_FOTO}</span>`:''}<b>${esc(p.nome)}</b>${tagGen(p.genero)}<span class="pr">${R(p.preco)}</span><small>${p.estoque-no} em estoque</small></button>`}).join('');
+    return `<button class="tile" onclick="addCart(${p.id})">${no?`<span class="qty">${no}</span>`:''}${temFicha(p)?`<span class="tinfo" onclick="event.stopPropagation();fichaProd(${p.id})" role="button" aria-label="Ver ficha do perfume">i</span>`:''}${temFoto?`<span class="timg">${p.foto?`<img src="${esc(p.foto)}" loading="lazy" alt="">`:ICO_FOTO}</span>`:''}<b>${esc(p.nome)}</b>${tagGen(p.genero)}<span class="pr">${R(p.preco)}</span><small>${p.estoque-no} em estoque</small></button>`}).join('');
 }
 function venda(){
   const temEstoque=db.produtos.some(p=>p.estoque>0);
@@ -3077,6 +3122,7 @@ function clientes(){
     <div><label>Observações</label><input id="c_obs" placeholder="ex.: gosta de amadeirados" value="${esc(c?.obs)}"></div>
     <div class="row"><button class="b">${c?'Salvar':'Adicionar'}</button>${c?'<button type="button" class="b s" onclick="cliEdit=null;render()">Cancelar</button>':''}</div>
   </div></form></details>
+  ${recompraHtml()}
   <div class="card"><div class="row"><h2 style="margin:0">Clientes (${db.clientes.length})</h2>
     <input placeholder="Buscar nome ou telefone" value="${esc(cliQ)}" oninput="cliQ=this.value;$('#cli_lista').innerHTML=listaCli(filtraCli())" style="max-width:240px" class="right"></div>
   <div id="cli_lista">${listaCli(filtraCli())}</div></div>`;
@@ -3094,6 +3140,61 @@ function listaCli(lista){
    ${cliOpen===c.id?`<tr><td colspan="6" style="background:#faf7f2">${vs.length?[...vs].sort((a,b)=>b.data.localeCompare(a.data)).map(v=>
      `${v.data.split('-').reverse().join('/')} — ${v.itens.map(i=>i.qtd+'× '+esc(i.nome)).join(', ')} — <b>${R(v.total)}</b> (${esc(v.pagto)})`).join('<br>'):'<span class="mut">Sem compras ainda.</span>'}</td></tr>`:''}`).join('')}
   </table></div>`;
+}
+/* ---------- RECOMPRA ---------- */
+let rcDias=60,rcOcultar=true,rcOpen=false;
+const MSG_REC_PADRAO='Olá, {nome}! Tudo bem? 😊\nAqui é da Aura Parfum. Faz um tempinho desde a sua última compra e temos novidades por aqui ✨\n{catalogo}\nQuer que eu separe algum perfume para você?';
+const diasDesde=d=>Math.floor((new Date(hoje())-new Date(d))/86400000);
+function compraInfo(c){
+  const st=statsCli(c),h=c.hist||null;
+  return {ult:h&&h.ultima>st.ult?h.ultima:st.ult,total:st.total+(h?+h.total:0),n:st.vs.length+(h?+h.compras:0),vs:st.vs};
+}
+function listaRecompra(){
+  const dev=new Set(devedores().filter(d=>d.saldo>0.009).map(d=>ckey(d.nome)));
+  return db.clientes.map(c=>({c,...compraInfo(c)}))
+    .filter(x=>x.ult&&diasDesde(x.ult)>=rcDias&&!dev.has(ckey(x.c.nome))&&(!rcOcultar||!x.c.recontato||diasDesde(x.c.recontato)>=15))
+    .sort((a,b)=>b.total-a.total);
+}
+function montaMsgRec(c,info,tpl){
+  tpl=tpl||db.config.msgRec||MSG_REC_PADRAO;
+  const k=catCfg(),ult=info&&info.vs.length?[...info.vs].sort((a,b)=>b.data.localeCompare(a.data))[0].itens.map(i=>i.nome)[0]:'';
+  const vals={nome:c.nome.replace(/\d+/g,'').trim().split(' ')[0]||c.nome,nome_completo:c.nome,dias:info&&info.ult?String(diasDesde(info.ult)):'',ultimo:ult||'',
+    catalogo:k.ativo?'Dá uma olhada no nosso catálogo: '+catUrl():''};
+  return tpl.split('\n').filter(l=>!(/\{(catalogo|ultimo)\}/.test(l)&&!vals[(l.match(/\{(catalogo|ultimo)\}/)||[])[1]])).join('\n')
+    .replace(/\{(\w+)\}/g,(m,x)=>x in vals?vals[x]:m).replace(/\n{3,}/g,'\n\n').trim();
+}
+function exemploRec(){
+  const t=document.getElementById('mrec_tpl')?.value||undefined,l=listaRecompra()[0];
+  return montaMsgRec(l?l.c:{nome:'Maria Silva'},l||{ult:'2026-01-10',vs:[]},t);
+}
+function recompraHtml(){
+  const l=listaRecompra();
+  return `<details class="card fold" ${rcOpen?'open':''} ontoggle="rcOpen=this.open"><summary>Para recomprar (${l.length})</summary>
+    <p class="mut" style="margin:0 0 10px;font-size:13px">Clientes que não compram há um tempo, dos que mais gastaram para os que menos gastaram. Quem tem fiado em aberto não aparece.</p>
+    <div class="chips">${[30,45,60,90].map(d=>`<button class="${rcDias===d?'on':''}" onclick="rcDias=${d};render()">${d}+ dias</button>`).join('')}</div>
+    <label style="display:flex;align-items:center;gap:8px;margin:0 0 10px"><input type="checkbox" style="width:auto;margin:0" ${rcOcultar?'checked':''} onchange="rcOcultar=this.checked;render()"> Esconder quem chamei nos últimos 15 dias</label>
+    ${l.length?l.slice(0,60).map(x=>`<div class="ped" style="padding:10px 12px;margin-bottom:8px"><div class="row" style="flex-wrap:nowrap;align-items:center">
+      <div style="flex:1;min-width:0"><b>${esc(x.c.nome)}</b><br><span class="mut" style="font-size:13px">última compra há ${diasDesde(x.ult)} dias (${x.ult.split('-').reverse().join('/')}) · ${x.n} compra${x.n===1?'':'s'} · ${R(x.total)}${x.c.recontato?' · chamado '+x.c.recontato.split('-').reverse().join('/'):''}</span></div>
+      <button class="b wa sm" onclick="chamaRec(${x.c.id})">WhatsApp</button></div></div>`).join('')+(l.length>60?`<p class="mut">Mostrando os 60 primeiros de ${l.length}.</p>`:'')
+      :'<p class="mut">Ninguém nesse período.</p>'}
+    <details style="margin-top:10px"><summary class="mut" style="cursor:pointer">Editar mensagem</summary>
+      <textarea id="mrec_tpl" rows="5" oninput="document.getElementById('mrec_prev').textContent=exemploRec()" onchange="salvaMsgRec(this)" style="margin-top:8px">${esc(db.config.msgRec||MSG_REC_PADRAO)}</textarea>
+      <p class="mut" style="font-size:12px;margin:6px 0 0">Campos: <b>{nome}</b> · <b>{nome_completo}</b> · <b>{dias}</b> dias desde a última compra · <b>{ultimo}</b> último perfume comprado · <b>{catalogo}</b> link do catálogo (some se estiver desligado).</p>
+      <label style="margin-top:10px">Como vai aparecer</label><div id="mrec_prev" class="prev">${esc(exemploRec())}</div>
+      <div class="row" style="margin-top:10px"><button class="b s sm" onclick="db.config.msgRec='';save();render();toast('Mensagem padrão restaurada')">Restaurar texto padrão</button></div></details></details>`;
+}
+function salvaMsgRec(el){const v=el.value.trim();db.config.msgRec=(!v||v===MSG_REC_PADRAO)?'':v;save();toast('Mensagem salva')}
+function chamaRec(id){
+  const c=db.clientes.find(x=>x.id===id);if(!c)return;
+  let fone=foneWa(c.tel);
+  if(!fone){
+    const t=prompt(`Qual o WhatsApp de ${c.nome}? (com DDD, ex.: 41 99999-0000)`,c.tel||'');
+    if(t===null)return;
+    fone=foneWa(t);if(!fone){toast('Número inválido: use DDD + número');return}
+    c.tel=t.trim();
+  }
+  window.open(`https://wa.me/${fone}?text=${encodeURIComponent(montaMsgRec(c,compraInfo(c)))}`,'_blank','noopener');
+  c.recontato=hoje();save();render();
 }
 function salvaCli(e){
   e.preventDefault();
