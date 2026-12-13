@@ -2700,6 +2700,7 @@ function painel(){
     <div class="kpi"><small>Estoque (a custo)</small><b>${R(valorEst)}</b></div>
   </div>
   ${(()=>{const l=cobrarHoje();return l.length?`<div class="card" style="border-color:var(--gold);cursor:pointer" onclick="go('fiado')"><h2 style="margin:0">Cobrar hoje (${l.length}) · ${R(l.reduce((s,x)=>s+x.vencido,0))}</h2><p class="mut" style="margin:4px 0 0;font-size:13px">${l.slice(0,3).map(x=>esc(x.c.nome)).join(', ')}${l.length>3?' e mais '+(l.length-3):''} · toque para ver</p></div>`:''})()}
+  ${reposicaoHtml()}
   <div class="card"><h2>Estoque baixo</h2>
   ${baixos.length?`<div class="tw"><table><tr><th>Produto</th><th class="n">Estoque</th><th class="n">Mínimo</th></tr>
     ${baixos.map(p=>`<tr><td>${esc(p.nome)} <span class="mut">${esc(p.ml)}ml</span></td><td class="n"><span class="tag low">${p.estoque}</span></td><td class="n">${p.minimo}</td></tr>`).join('')}</table></div>`
@@ -3323,6 +3324,38 @@ function delCli(id){
 
 /* ---------- FIADO ---------- */
 const ckey=n=>String(n||'').trim().toLowerCase();
+/* ---------- SUGESTÃO DE REPOSIÇÃO ---------- */
+const cfgRepo=()=>({dias:60,cobertura:45,...(db.config.repo||{})});
+function sugestaoRepo(){
+  const {dias,cobertura}=cfgRepo(),ini=addDias(hoje(),-dias);
+  const vend={};db.vendas.filter(v=>v.data>=ini).forEach(v=>v.itens.forEach(i=>{if(i.pid)vend[i.pid]=(vend[i.pid]||0)+i.qtd}));
+  const ped={};(db.encomendas||[]).filter(e=>e.status!=='entregue').forEach(e=>e.itens.forEach(i=>{if(i.pid&&!i.ok)ped[i.pid]=(ped[i.pid]||0)+i.qtd}));
+  return db.produtos.map(p=>{
+    const q=vend[p.id]||0,taxa=q/dias,pd=ped[p.id]||0;
+    const alvo=Math.ceil(taxa*cobertura)+pd,falta=Math.max(0,alvo-p.estoque);
+    return {p,q,pd,taxa,dur:taxa>0?p.estoque/taxa:Infinity,falta};
+  }).filter(x=>x.falta>0).sort((a,b)=>a.dur-b.dur||b.falta-a.falta);
+}
+function reposicaoHtml(){
+  const l=sugestaoRepo(),{dias,cobertura}=cfgRepo(),custo=l.reduce((s,x)=>s+x.falta*x.p.custo,0);
+  return `<div class="card"><h2 style="margin:0 0 4px">Sugestão de reposição</h2>
+  <p class="mut" style="margin:0 0 8px;font-size:13px">Pelas vendas dos últimos ${dias} dias, quanto repor para ter estoque para ${cobertura} dias, somando encomendas em aberto.</p>
+  ${l.length?`<div class="tw"><table><tr><th>Produto</th><th class="n">Estoque</th><th class="n">Dura</th><th class="n">Repor</th></tr>
+    ${l.map(x=>`<tr><td class="ttl">${esc(x.p.nome)} <span class="mut">${esc(x.p.ml)}ml</span><br><span class="mut" style="font-size:12px;font-weight:400">vendeu ${x.q} em ${dias} dias${x.pd?` · ${x.pd} em encomendas`:''}</span></td>
+    <td class="n" data-l="Estoque">${x.p.estoque}</td><td class="n" data-l="Dura">${x.dur===Infinity?'—':x.dur<1?'< 1 dia':Math.round(x.dur)+' dias'}</td>
+    <td class="n" data-l="Repor"><span class="tag low">${x.falta}</span></td></tr>`).join('')}</table></div>
+    <p class="mut" style="font-size:13px;margin:8px 0">Total: <b>${l.reduce((s,x)=>s+x.falta,0)} un.</b>${souDono()?` · custo estimado <b>${R(custo)}</b>`:''}</p>
+    <button class="b s sm" onclick="copiaRepo()">Copiar lista</button>`
+   :`<p class="mut" style="margin:0">Estoque suficiente para ${cobertura} dias. 👍</p>`}
+  <details style="margin-top:10px"><summary class="mut" style="cursor:pointer;font-size:13px">Ajustar cálculo</summary>
+   <div class="grid" style="margin-top:8px"><div><label>Olhar vendas dos últimos (dias)</label><input type="number" min="7" max="365" value="${dias}" onchange="salvaRepo('dias',this.value)"></div>
+   <div><label>Ter estoque para (dias)</label><input type="number" min="7" max="365" value="${cobertura}" onchange="salvaRepo('cobertura',this.value)"></div></div></details></div>`;
+}
+function salvaRepo(k,v){const n=Math.max(7,Math.min(365,Math.round(+v||0)));db.config.repo={...cfgRepo(),[k]:n};save();render()}
+function copiaRepo(){
+  const t='Reposição:\n'+sugestaoRepo().map(x=>`• ${x.falta}× ${x.p.nome}${x.p.ml?' '+x.p.ml+'ml':''}`).join('\n');
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Lista copiada ✓'),()=>{prompt('Copie a lista:',t)});
+}
 /* ---------- VENCIMENTOS E PARCELAS DO FIADO ---------- */
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
 const addMeses=(iso,k)=>{const [y,m,dd]=iso.split('-').map(Number);const t=new Date(Date.UTC(y,m-1+k,1,12));const ult=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0,12)).getUTCDate();t.setUTCDate(Math.min(dd,ult));return t.toISOString().slice(0,10)};
