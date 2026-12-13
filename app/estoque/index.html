@@ -3143,7 +3143,7 @@ function sugestoes(){
   const cont={};sug.forEach(x=>{const k=ckey(x.perfume);(cont[k]||(cont[k]={nome:x.perfume,n:0})).n++});
   const rank=Object.values(cont).filter(c=>c.n>1).sort((a,b)=>b.n-a.n);
   return `<div class="card"><h2 style="margin:0 0 4px">Sugestões dos clientes (${sug.length})</h2>
-  <p class="mut" style="margin:0 0 10px;font-size:13px">Perfumes que os clientes pediram pelo botão “Recomende um perfume” do catálogo.</p>
+  <p class="mut" style="margin:0 0 10px;font-size:13px">Perfumes que os clientes pediram pelo botão “Recomende um perfume” do catálogo. Quem sugere também aparece em “Novos cadastros do site” na aba Clientes.</p>
   ${rank.length?`<p style="font-size:13px"><b>Mais pedidos:</b> ${rank.map(c=>`${esc(c.nome)} (${c.n}×)`).join(' · ')}</p>`:''}
   ${sug.length?sug.map(x=>`<div style="border-top:1px solid var(--line);padding:10px 0"><b>${esc(x.perfume)}</b>
     <span class="mut" style="font-size:12px"> · ${new Date(x.criado).toLocaleDateString('pt-BR')}</span><br>
@@ -3161,7 +3161,7 @@ function preHtml(){
   return `<div class="card" style="border-color:var(--gold)"><h2 style="margin:0 0 4px">Novos cadastros do site (${pre.length})</h2>
   <p class="mut" style="margin:0 0 10px;font-size:13px">Clientes que se cadastraram na página inicial. Confira e aceite para entrarem na sua lista.</p>
   ${pre.map(x=>`<div style="border-top:1px solid var(--line);padding:10px 0"><b>${esc(x.nome)}</b> <span class="mut">${esc(x.telefone)}</span><br>
-    <span class="mut" style="font-size:13px">📍 ${esc(x.endereco)}</span><br>
+    ${x.endereco?`<span class="mut" style="font-size:13px">📍 ${esc(x.endereco)}</span>`:`<span class="mut" style="font-size:13px">Veio pelo catálogo (sugestão de perfume), sem endereço</span>`}<br>
     <span class="row" style="margin-top:8px"><button class="b sm" onclick="aceitaPre('${x.id}')">Aceitar</button><button class="b s sm" onclick="descartaPre('${x.id}')">Descartar</button></span></div>`).join('')}</div>`;
 }
 async function aceitaPre(id){

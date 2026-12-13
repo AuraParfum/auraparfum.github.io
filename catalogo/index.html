@@ -94,8 +94,9 @@ function tela(){
 function abreRec(){
   $('#rec').innerHTML=`<b>Qual perfume você gostaria de ver aqui?</b>
   <form onsubmit="enviaRec(event)"><input type="text" id="r_p" maxlength="150" placeholder="Nome do perfume (ex.: Sauvage Elixir)" required>
-    <input type="text" id="r_n" maxlength="100" placeholder="Seu nome (opcional)">
-    <input type="text" id="r_c" maxlength="100" placeholder="Seu WhatsApp (opcional, para avisarmos)" inputmode="tel">
+    <input type="text" id="r_n" maxlength="100" placeholder="Seu nome" required>
+    <input type="text" id="r_c" maxlength="100" placeholder="Seu WhatsApp com DDD" inputmode="tel" required>
+    <p class="sub" style="margin:0">Usamos seu contato só para avisar sobre o perfume e novidades da Aura.</p>
     <input class="hp" type="text" id="r_s" tabindex="-1" autocomplete="off" aria-hidden="true">
     <p class="er" id="r_e"></p><button class="send">Enviar sugestão</button></form>`;
   $('#r_p').focus();
