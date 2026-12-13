@@ -2511,7 +2511,7 @@ button.big{width:100%;padding:14px;font-size:16px}
 const KEY='auraparfum_estoque_v1';
 const uid=()=>Date.now()*100+Math.floor(Math.random()*100); // ids únicos mesmo com 2 pessoas criando ao mesmo tempo
 let db=load();
-const TAB_OK=['painel','produtos','venda','encomendas','vendas','clientes','fiado','despesas','financas','dados'];
+const TAB_OK=['painel','produtos','venda','encomendas','vendas','clientes','fiado','despesas','sugestoes','financas','dados'];
 let tab=TAB_OK.includes(location.hash.slice(1))?location.hash.slice(1):'painel';
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TAB_OK.includes(h)&&h!==tab&&typeof render==='function')go(h)});
 let cart=[];
@@ -2631,8 +2631,8 @@ async function boot(){
     $('#app').innerHTML='<div class="card"><p>Sem conexão com a nuvem. Conecte-se à internet para abrir o app.</p><button class="b" onclick="boot()">Tentar de novo</button></div>';
     return;
   }
-  setSt('✓ Sincronizado');render();ouvir();carregaPre();
-  addEventListener('focus',carregaPre);
+  setSt('✓ Sincronizado');render();ouvir();carregaPre();carregaSug();
+  addEventListener('focus',()=>{carregaPre();carregaSug()});
 }
 const $=s=>document.querySelector(s);
 const R=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -2650,19 +2650,20 @@ vendas:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
 encomendas:'<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
 clientes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3.2-6 6.5-6s6 2 6.5 6"/><path d="M16 5a3.5 3.5 0 0 1 0 6.5M18 14c2 .6 3.3 2.4 3.5 6"/>',
 despesas:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
+sugestoes:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
 financas:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
 fiado:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 dados:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'};
-const TABS_ALL=[['painel','Painel'],['produtos','Produtos'],['venda','Vender'],['encomendas','Encomendas'],['vendas','Vendas'],['clientes','Clientes'],['fiado','Fiado'],['despesas','Despesas'],['financas','Finanças'],['dados','Backup']];
+const TABS_ALL=[['painel','Painel'],['produtos','Produtos'],['venda','Vender'],['encomendas','Encomendas'],['vendas','Vendas'],['clientes','Clientes'],['fiado','Fiado'],['despesas','Despesas'],['sugestoes','Sugestões'],['financas','Finanças'],['dados','Backup']];
 const souDono=()=>!!user&&dono===user.id;   // Finanças só existe para a conta dona
 function render(){
   pendingRender=false;
   const TABS=TABS_ALL.filter(([k])=>k!=='financas'||souDono());
   if(!TABS.some(([k])=>k===tab))tab='painel';
-  $('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg><span>${n}${k==='clientes'&&pre.length?` <b class="bdg">${pre.length}</b>`:''}</span></button>`).join('');
-  $('#app').innerHTML=({painel,produtos,venda,encomendas,vendas,clientes,fiado,despesas,financas,dados})[tab]();
+  $('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg><span>${n}${k==='clientes'&&pre.length?` <b class="bdg">${pre.length}</b>`:''}${k==='sugestoes'&&sug.length?` <b class="bdg">${sug.length}</b>`:''}</span></button>`).join('');
+  $('#app').innerHTML=({painel,produtos,venda,encomendas,vendas,clientes,fiado,despesas,sugestoes,financas,dados})[tab]();
 }
-function go(t){tab=t;if(t==='clientes')carregaPre();if(t==='financas')finLoaded=false;if(t==='despesas')despLoaded=false;render();if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t)}
+function go(t){tab=t;if(t==='clientes')carregaPre();if(t==='sugestoes')carregaSug();if(t==='financas')finLoaded=false;if(t==='despesas')despLoaded=false;render();if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t)}
 
 /* ---------- GÊNERO ---------- */
 const GEN=[['masculino','Masculino'],['feminino','Feminino'],['unissex','Unissex']];
@@ -3127,6 +3128,32 @@ async function carregaPre(){
     const n=(data||[]).length;pre=data||[];
     if(n!==(carregaPre.n||0)){carregaPre.n=n;if(!document.activeElement||!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))render()}
   }catch(e){}
+}
+/* ---------- SUGESTÕES DE PERFUME (vindas do catálogo) ---------- */
+let sug=[];
+async function carregaSug(){
+  if(!sb||!user)return;
+  try{const {data,error}=await sb.from('sugestoes').select('*').order('criado',{ascending:false});
+    if(error)throw error;
+    const n=(data||[]).length;sug=data||[];
+    if(n!==(carregaSug.n||0)){carregaSug.n=n;if(!document.activeElement||!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))render()}
+  }catch(e){}
+}
+function sugestoes(){
+  const cont={};sug.forEach(x=>{const k=ckey(x.perfume);(cont[k]||(cont[k]={nome:x.perfume,n:0})).n++});
+  const rank=Object.values(cont).filter(c=>c.n>1).sort((a,b)=>b.n-a.n);
+  return `<div class="card"><h2 style="margin:0 0 4px">Sugestões dos clientes (${sug.length})</h2>
+  <p class="mut" style="margin:0 0 10px;font-size:13px">Perfumes que os clientes pediram pelo botão “Recomende um perfume” do catálogo.</p>
+  ${rank.length?`<p style="font-size:13px"><b>Mais pedidos:</b> ${rank.map(c=>`${esc(c.nome)} (${c.n}×)`).join(' · ')}</p>`:''}
+  ${sug.length?sug.map(x=>`<div style="border-top:1px solid var(--line);padding:10px 0"><b>${esc(x.perfume)}</b>
+    <span class="mut" style="font-size:12px"> · ${new Date(x.criado).toLocaleDateString('pt-BR')}</span><br>
+    <span class="mut" style="font-size:13px">${x.nome||x.contato?`${esc(x.nome)} ${esc(x.contato)}`:'Anônimo'}</span>
+    <span class="row" style="margin-top:8px">${dig(x.contato).length>=10?`<a class="b s sm" target="_blank" rel="noopener" href="https://wa.me/${dig(x.contato).length<=11?'55':''}${dig(x.contato)}">WhatsApp</a>`:''}<button class="b s sm" onclick="apagaSug('${x.id}')">Apagar</button></span></div>`).join(''):'<p class="mut">Nenhuma sugestão ainda.</p>'}</div>`;
+}
+async function apagaSug(id){
+  const {error}=await sb.from('sugestoes').delete().eq('id',id);
+  if(error){toast('Não consegui apagar');return}
+  sug=sug.filter(x=>x.id!==id);carregaSug.n=sug.length;render();
 }
 const dig=s=>String(s||'').replace(/\D/g,'');
 function preHtml(){

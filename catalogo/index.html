@@ -34,6 +34,13 @@ input[type=search]{width:100%;padding:12px 14px;border:1px solid var(--line);bor
 .btn{display:block;text-align:center;text-decoration:none;background:linear-gradient(180deg,#c9a24d,#a67f2e);color:#fff;font-weight:600;padding:11px 12px;border-radius:10px;margin-top:auto}
 .btn.s{background:#fff;color:var(--ink);border:1px solid var(--gold)}
 .avail{font-size:12px;color:#2f7d4f}.avail.no{color:var(--mut)}
+.rec{background:#fff;border:1px dashed var(--gold);border-radius:14px;padding:12px 14px;margin-bottom:14px;text-align:center}
+.rec button.go{background:none;border:0;color:var(--gold-d);font-weight:600;font-size:15px;font-family:inherit;cursor:pointer}
+.rec form{display:grid;gap:8px;margin-top:10px;text-align:left}
+.rec input[type=text]{padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit;width:100%}
+.rec .hp{position:absolute;left:-9999px;opacity:0}
+.rec .send{background:linear-gradient(180deg,#c9a24d,#a67f2e);color:#fff;border:0;font-weight:600;font-size:15px;font-family:inherit;padding:11px;border-radius:10px;cursor:pointer}
+.rec .ok{color:#2f7d4f;margin:0}.rec .er{color:#b3261e;font-size:13px;margin:0}
 .msg{text-align:center;color:var(--mut);padding:40px 10px}
 footer{text-align:center;color:var(--mut);font-size:12px;padding:20px}
 </style>
@@ -79,9 +86,29 @@ function lista(){
 function tela(){
   $('#sub').textContent=C.titulo;
   document.title=C.titulo+' · Catálogo';
-  $('#app').innerHTML=`<div class="bar">${[['','Todos'],...GEN].map(([k,n])=>`<button class="chip ${gen===k?'on':''}" onclick="gen='${k}';tela()">${n}</button>`).join('')}</div>
+  $('#app').innerHTML=`<div class="rec" id="rec"><button class="go" onclick="abreRec()">💡 Não achou o seu? Recomende um perfume</button></div>
+    <div class="bar">${[['','Todos'],...GEN].map(([k,n])=>`<button class="chip ${gen===k?'on':''}" onclick="gen='${k}';tela()">${n}</button>`).join('')}</div>
     <input type="search" id="q" placeholder="Buscar perfume…" value="${esc(q)}" autocomplete="off" oninput="q=bq(this.value);$('#lst').innerHTML=lista()">
     <div id="lst">${lista()}</div>`;
+}
+function abreRec(){
+  $('#rec').innerHTML=`<b>Qual perfume você gostaria de ver aqui?</b>
+  <form onsubmit="enviaRec(event)"><input type="text" id="r_p" maxlength="150" placeholder="Nome do perfume (ex.: Sauvage Elixir)" required>
+    <input type="text" id="r_n" maxlength="100" placeholder="Seu nome (opcional)">
+    <input type="text" id="r_c" maxlength="100" placeholder="Seu WhatsApp (opcional, para avisarmos)" inputmode="tel">
+    <input class="hp" type="text" id="r_s" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <p class="er" id="r_e"></p><button class="send">Enviar sugestão</button></form>`;
+  $('#r_p').focus();
+}
+async function enviaRec(e){
+  e.preventDefault();const b=e.target.querySelector('.send');b.disabled=true;
+  try{
+    const r=await fetch(SB+'/rest/v1/rpc/sugerir_perfume',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},
+      body:JSON.stringify({p_perfume:$('#r_p').value,p_nome:$('#r_n').value,p_contato:$('#r_c').value,p_site:$('#r_s').value})});
+    const d=await r.json();
+    if(!r.ok||!d.ok)throw new Error(d.erro||'Não consegui enviar. Tente de novo.');
+    $('#rec').innerHTML='<p class="ok">Obrigado! Recebemos sua sugestão 💛</p>';
+  }catch(err){b.disabled=false;$('#r_e').textContent=err.message||'Não consegui enviar. Tente de novo.'}
 }
 fetch(SB+'/rest/v1/rpc/catalogo_publico',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:'{}'})
   .then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})
