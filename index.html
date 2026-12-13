@@ -3,64 +3,92 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Aura Parfum · Entrar</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap">
+<title>Aura Parfum · Catálogo</title>
+<meta name="description" content="Catálogo de perfumes Aura Parfum. Peça pelo WhatsApp.">
+<meta name="theme-color" content="#1f1a17">
 <style>
-:root{--gold:#b08d3c;--gold-d:#8f6f25;--gold-l:#e9d9ae;--ink:#1f1a17;--mut:#7d7269;--line:#ebe4d9;--serif:"Cormorant Garamond","Playfair Display",Georgia,"Times New Roman",serif}
+:root{--bg:#f6f2ec;--ink:#1f1a17;--mut:#7d7269;--line:#ebe4d9;--gold:#b08d3c;--gold-d:#8f6f25;--gold-l:#e9d9ae;--serif:"Cormorant Garamond",Georgia,serif}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;
- background:radial-gradient(900px 500px at 15% 0%,rgba(176,141,60,.22),transparent 60%),radial-gradient(700px 500px at 100% 100%,rgba(176,141,60,.15),transparent 60%),linear-gradient(160deg,#1f1a17,#2d2520)}
-.box{width:100%;max-width:400px;margin:20px;background:#fffdf9;border-radius:18px;padding:38px 34px 30px;box-shadow:0 30px 80px rgba(0,0,0,.45);border-top:3px solid var(--gold)}
-.brand{text-align:center;margin-bottom:26px}
-.b1{display:block;font-family:var(--serif);font-size:38px;font-weight:700;letter-spacing:.24em;color:var(--ink);padding-left:.24em}
-.b2{display:block;font-size:10px;letter-spacing:.6em;color:var(--gold-d);margin-top:6px;padding-left:.6em}
-.sub{margin:16px 0 0;color:var(--mut);font-size:13px}
-.sub:before,.sub:after{content:"";display:inline-block;width:28px;height:1px;background:var(--gold-l);vertical-align:middle;margin:0 10px}
-label{display:block;margin:16px 0 5px;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
-input{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;transition:.15s}
-input:focus{outline:0;border-color:var(--gold);box-shadow:0 0 0 3px rgba(176,141,60,.18)}
-.row{display:flex;gap:10px;margin-top:24px}
-button{flex:1;font:inherit;padding:12px;border-radius:10px;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);transition:.15s}
-button:hover{border-color:var(--gold)}
-button.p{background:linear-gradient(180deg,#bf9a46,var(--gold-d));border:0;color:#fff;font-weight:600;letter-spacing:.03em;box-shadow:0 4px 14px rgba(143,111,37,.35)}
-button.p:hover{filter:brightness(1.07)}
-#msg{min-height:20px;margin:16px 0 0;text-align:center;font-size:13px;color:#b3392f}
-#msg.ok{color:#2f7d4f}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+header{background:linear-gradient(135deg,#1f1a17,#2d2520);color:#fff;text-align:center;padding:26px 16px 22px;border-bottom:2px solid var(--gold)}
+.b1{font:700 34px var(--serif);letter-spacing:9px;color:var(--gold-l)}.b2{display:block;font-size:10px;letter-spacing:7px;color:var(--gold);margin-top:2px}
+header p{margin:10px 0 0;color:#d8cdb8;font-size:14px}
+main{max-width:1040px;margin:0 auto;padding:16px 14px 60px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+.chip{background:#fff;border:1px solid var(--line);color:var(--ink);padding:7px 15px;border-radius:99px;cursor:pointer;font-size:14px}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+input[type=search]{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;font-size:16px;background:#fff;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.ph{aspect-ratio:1/1;border-radius:10px;background:#f3ede3;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#b9aa8f}
+.ph img{width:100%;height:100%;object-fit:contain;background:#fff;display:block}
+.ph svg{width:44px;height:44px}
+.card h3{font:600 22px/1.1 var(--serif);margin:4px 0 0}
+.sub{color:var(--mut);font-size:13px}
+.tag{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600;background:#eee;align-self:flex-start}
+.g-masculino{background:#e5edf8;color:#27528a}.g-feminino{background:#fbe6ef;color:#a3336a}.g-unissex{background:#ece6f6;color:#5b3f99}
+.pr{font-size:20px;font-weight:700;color:var(--gold-d)}
+.notas{font-size:13px;color:#4a4039;border-top:1px solid var(--line);padding-top:6px}
+.notas b{color:var(--gold-d);font-weight:600}
+.frase{font:italic 500 16px/1.25 var(--serif);color:#4a4039}
+.btn{display:block;text-align:center;text-decoration:none;background:linear-gradient(180deg,#c9a24d,#a67f2e);color:#fff;font-weight:600;padding:11px 12px;border-radius:10px;margin-top:auto}
+.btn.s{background:#fff;color:var(--ink);border:1px solid var(--gold)}
+.avail{font-size:12px;color:#2f7d4f}.avail.no{color:var(--mut)}
+.msg{text-align:center;color:var(--mut);padding:40px 10px}
+footer{text-align:center;color:var(--mut);font-size:12px;padding:20px}
 </style>
 </head>
 <body>
-<div class="box">
-  <div class="brand"><span class="b1">AURA</span><span class="b2">PARFUM</span><p class="sub">Estoque &amp; Vendas</p></div>
-  <form id="f">
-    <label for="email">E-mail</label>
-    <input id="email" type="email" required autocomplete="username">
-    <label for="senha">Senha</label>
-    <input id="senha" type="password" minlength="6" required autocomplete="current-password">
-    <div class="row">
-      <button class="p" type="submit">Entrar</button>
-    </div>
-  </form>
-  <p id="msg"></p>
-</div>
+<header><div class="b1">AURA<span class="b2">PARFUM</span></div><p id="sub">Nosso catálogo</p></header>
+<main id="app"><p class="msg">Carregando o catálogo…</p></main>
+<footer>Preços e disponibilidade sujeitos a alteração.</footer>
+<script src="catalogo/notas.js"></script>
 <script>
-const APP='estoque/';
-const sb=window.supabase?supabase.createClient('https://jkwyrctpegznkqnzdrpf.supabase.co','sb_publishable_M80206-r1J_x3fTTmVIt0w__eqH2Ab9'):null;
+document.head.insertAdjacentHTML('beforeend','<style>'+NOTAS_CSS+'.nlbl{font-size:12px;font-weight:600;color:var(--gold-d);margin-top:4px}</style>');
+const SB='https://jkwyrctpegznkqnzdrpf.supabase.co',KEY='sb_publishable_M80206-r1J_x3fTTmVIt0w__eqH2Ab9';
 const $=s=>document.querySelector(s);
-const msg=(t,ok)=>{const m=$('#msg');m.textContent=t;m.className=ok?'ok':''};
-if(!sb)msg('Não consegui carregar a biblioteca de login. Verifique a internet e recarregue.');
-else sb.auth.getSession().then(({data})=>{if(data.session)location.replace(APP)});
-
-$('#f').addEventListener('submit',async e=>{
-  e.preventDefault();if(!sb)return;
-  msg('Entrando…',true);
-  const {error}=await sb.auth.signInWithPassword({email:$('#email').value.trim(),password:$('#senha').value});
-  if(error)return msg(error.message==='Invalid login credentials'?'E-mail ou senha incorretos.':
-    error.message==='Email not confirmed'?'Confirme seu e-mail pelo link que enviamos antes de entrar.':error.message);
-  location.replace(APP);
-});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const R=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const bq=t=>String(t||'').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const GEN=[['masculino','Masculino'],['feminino','Feminino'],['unissex','Unissex']];
+const ICO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v3H9z"/><path d="M8 6h8l1 4v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9z"/></svg>';
+let C=null,gen='',q='';
+function fone(t){let d=String(t||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.length===10||d.length===11)d='55'+d;return d.length>=12&&d.length<=13?d:''}
+function pedir(p){
+  const nome=p.nome+(p.ml?' '+p.ml+'ml':'');
+  const txt=p.disponivel?`Olá! Vi o catálogo da Aura Parfum e quero o perfume *${nome}* (${R(p.preco)}).`:`Olá! Vi o catálogo da Aura Parfum e gostaria de encomendar o perfume *${nome}*.`;
+  const f=fone(C.whatsapp);
+  return f?`https://wa.me/${f}?text=${encodeURIComponent(txt)}`:'';
+}
+function lista(){
+  const l=C.produtos.filter(p=>(!gen||p.genero===gen)&&(!q||bq(p.nome+' '+p.marca).includes(q)));
+  if(!l.length)return '<p class="msg">Nenhum perfume encontrado.</p>';
+  return '<div class="grid">'+l.map(p=>{
+    const sec=(t,v)=>v?`<div class="nlbl">${t}</div>${notasImgs(v,'catalogo/notas/')}`:'';
+    const notas=sec('Topo',p.topo)+sec('Coração',p.coracao)+sec('Fundo',p.fundo);
+    const link=pedir(p);
+    return `<div class="card"><div class="ph">${p.foto?`<img src="${esc(p.foto)}" loading="lazy" alt="${esc(p.nome)}">`:ICO}</div>
+      <h3>${esc(p.nome)}</h3><div class="sub">${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''}</div>
+      ${GEN.some(g=>g[0]===p.genero)?`<span class="tag g-${p.genero}">${GEN.find(g=>g[0]===p.genero)[1]}</span>`:''}
+      ${p.frase?`<div class="frase">${esc(p.frase)}</div>`:''}
+      ${notas?`<div class="notas">${notas}</div>`:''}
+      <div class="pr">${R(p.preco)}</div>
+      <div class="avail ${p.disponivel?'':'no'}">${p.disponivel?'Disponível':'Sob encomenda'}</div>
+      ${link?`<a class="btn ${p.disponivel?'':'s'}" href="${link}" target="_blank" rel="noopener">${p.disponivel?'Pedir no WhatsApp':'Encomendar no WhatsApp'}</a>`:''}</div>`}).join('')+'</div>';
+}
+function tela(){
+  $('#sub').textContent=C.titulo;
+  document.title=C.titulo+' · Catálogo';
+  $('#app').innerHTML=`<div class="bar">${[['','Todos'],...GEN].map(([k,n])=>`<button class="chip ${gen===k?'on':''}" onclick="gen='${k}';tela()">${n}</button>`).join('')}</div>
+    <input type="search" id="q" placeholder="Buscar perfume…" value="${esc(q)}" autocomplete="off" oninput="q=bq(this.value);$('#lst').innerHTML=lista()">
+    <div id="lst">${lista()}</div>`;
+}
+fetch(SB+'/rest/v1/rpc/catalogo_publico',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:'{}'})
+  .then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})
+  .then(d=>{
+    if(!d||!d.ativo){$('#app').innerHTML='<p class="msg">O catálogo não está disponível no momento.</p>';return}
+    C=d;tela();
+  }).catch(()=>{$('#app').innerHTML='<p class="msg">Não consegui carregar o catálogo. Tente de novo em instantes.</p>'});
 </script>
 </body>
 </html>
