@@ -3168,8 +3168,15 @@ function clientes(){
   ${preHtml()}
   ${recompraHtml()}
   <div class="card"><div class="row"><h2 style="margin:0">Clientes (${db.clientes.length})</h2>
-    <input placeholder="Buscar nome ou telefone" value="${esc(cliQ)}" oninput="cliQ=this.value;$('#cli_lista').innerHTML=listaCli(filtraCli())" style="max-width:240px" class="right"></div>
+    <input placeholder="Buscar nome ou telefone" value="${esc(cliQ)}" oninput="cliQ=this.value;$('#cli_lista').innerHTML=listaCli(filtraCli())" style="max-width:240px" class="right"><button class="b s sm" onclick="exportaVcf()" title="Gera um arquivo para importar na agenda do celular">⬇ Contatos (.vcf)</button></div>
   <div id="cli_lista">${listaCli(filtraCli())}</div></div>`;
+}
+function exportaVcf(){
+  const ls=db.clientes.map(c=>{let d=String(c.tel||'').replace(/\D/g,'');if(d.length<10)return null;if(d.length<=11)d='55'+d;
+    const n=String(c.nome||'').replace(/[\r\n;,\\]/g,' ').trim();
+    return 'BEGIN:VCARD\r\nVERSION:3.0\r\nFN:'+n+'\r\nN:;'+n+';;;\r\nTEL;TYPE=CELL:+'+d+'\r\nEND:VCARD\r\n'}).filter(Boolean);
+  if(!ls.length){toast('Nenhum cliente com telefone');return}
+  dl('clientes-aura.vcf',ls.join(''),'text/vcard');toast(ls.length+' contatos exportados ✓');
 }
 function listaCli(lista){
   if(!lista.length)return '<p class="mut">Nenhum cliente encontrado.</p>';
