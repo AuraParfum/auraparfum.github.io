@@ -13,6 +13,7 @@
 <meta name="theme-color" content="#1f1a17">
 <title>Aura Parfum · Estoque & Vendas</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../catalogo/notas.js"></script>
 <script>
 //---------------------------------------------------------------------
 //
@@ -2854,7 +2855,8 @@ function abreModal(html){
 function fechaModal(){const el=document.getElementById('mdl');if(el)el.remove()}
 function fichaProd(id){
   const p=prod(id);if(!p)return;
-  const n=(t,v)=>v?`<p style="margin:6px 0"><b style="color:var(--gold-d)">${t}</b><br>${esc(v)}</p>`:'';
+  if(!document.getElementById('nstyle'))document.head.insertAdjacentHTML('beforeend','<style id="nstyle">'+NOTAS_CSS+'</style>');
+  const n=(t,v)=>v?`<div style="margin:8px 0"><b style="color:var(--gold-d)">${t}</b>${notasImgs(v,'../catalogo/notas/')}</div>`:'';
   abreModal(`${p.foto?`<div style="text-align:center"><img src="${esc(p.foto)}" alt="" style="width:100%;max-width:260px;height:auto;aspect-ratio:1/1;object-fit:contain;background:#fff"></div>`:''}
     <h3 style="margin-top:8px">${esc(p.nome)}</h3><div class="mut">${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''} ${tagGen(p.genero)}</div>
     ${p.frase?`<p style="font-family:var(--serif);font-style:italic;font-size:18px;margin:8px 0">${esc(p.frase)}</p>`:''}

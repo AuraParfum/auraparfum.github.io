@@ -42,7 +42,9 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:20px}
 <header><div class="b1">AURA<span class="b2">PARFUM</span></div><p id="sub">Nosso catálogo</p></header>
 <main id="app"><p class="msg">Carregando o catálogo…</p></main>
 <footer>Preços e disponibilidade sujeitos a alteração.</footer>
+<script src="notas.js"></script>
 <script>
+document.head.insertAdjacentHTML('beforeend','<style>'+NOTAS_CSS+'.nlbl{font-size:12px;font-weight:600;color:var(--gold-d);margin-top:4px}</style>');
 const SB='https://jkwyrctpegznkqnzdrpf.supabase.co',KEY='sb_publishable_M80206-r1J_x3fTTmVIt0w__eqH2Ab9';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -62,7 +64,8 @@ function lista(){
   const l=C.produtos.filter(p=>(!gen||p.genero===gen)&&(!q||bq(p.nome+' '+p.marca).includes(q)));
   if(!l.length)return '<p class="msg">Nenhum perfume encontrado.</p>';
   return '<div class="grid">'+l.map(p=>{
-    const notas=[p.topo&&`<b>Topo:</b> ${esc(p.topo)}`,p.coracao&&`<b>Coração:</b> ${esc(p.coracao)}`,p.fundo&&`<b>Fundo:</b> ${esc(p.fundo)}`].filter(Boolean).join('<br>');
+    const sec=(t,v)=>v?`<div class="nlbl">${t}</div>${notasImgs(v,'notas/')}`:'';
+    const notas=sec('Topo',p.topo)+sec('Coração',p.coracao)+sec('Fundo',p.fundo);
     const link=pedir(p);
     return `<div class="card"><div class="ph">${p.foto?`<img src="${esc(p.foto)}" loading="lazy" alt="${esc(p.nome)}">`:ICO}</div>
       <h3>${esc(p.nome)}</h3><div class="sub">${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''}</div>
