@@ -2913,7 +2913,11 @@ function confInput(id,v){
 function confBusca(v){conf.q=v;document.getElementById('cf_corpo').innerHTML=CF_TH+confLinhas()}
 function confHtml(){
   if(!conf)return `<div class="card"><div class="row"><div><h2 style="margin:0">Conferência de estoque</h2><span class="mut" style="font-size:13px">Conte as prateleiras e o app mostra o que não bate${ajustes().length?` · última em ${dmy(ajustes().sort((a,b)=>b.data.localeCompare(a.data))[0].data)}`:''}.</span></div>
-    <button class="b right" onclick="conf={vals:{},q:''};render();scrollTo(0,0)">Conferir agora</button></div></div>`;
+    <button class="b right" onclick="conf={vals:{},q:''};render();scrollTo(0,0)">Conferir agora</button></div>
+    <div class="row" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px"><b>Relatório de inventário</b>
+      <label style="margin:0;font-weight:400"><input type="checkbox" ${invOp.zero?'checked':''} onchange="invOp.zero=this.checked" style="width:auto"> incluir esgotados</label>
+      <label style="margin:0;font-weight:400"><input type="checkbox" ${invOp.contagem?'checked':''} onchange="invOp.contagem=this.checked" style="width:auto"> coluna para contagem manual</label>
+      <button class="b s sm right" onclick="imprimeInventario()">Imprimir / salvar PDF</button></div></div>`;
   return `<div class="card" style="border-color:var(--gold)"><h2 style="margin:0 0 4px">Conferência de estoque</h2>
    <p class="mut" style="margin:0 0 10px;font-size:13px">Digite quanto você contou de cada perfume. Deixe em branco os que não contou: eles não mudam.</p>
    <input type="search" placeholder="Buscar perfume…" value="${esc(conf.q)}" oninput="confBusca(this.value)" style="margin-bottom:10px">
@@ -3819,6 +3823,38 @@ function relatorioHtml(per){ // per = 'YYYY-MM' (mês) ou 'YYYY' (ano inteiro)
   ${devs.length?`<table class="rel-g"><tr><th>Cliente</th><th class="n">Saldo</th></tr>${devs.map(v=>`<tr><td>${esc(v.nome)}</td><td class="n">${R(v.saldo)}</td></tr>`).join('')}
     <tr class="tot"><td>Total a receber</td><td class="n">${R(totDev)}</td></tr></table>`:'<p class="rel-nota">Nenhum saldo em aberto.</p>'}
   <p class="rel-rod">Documento gerado pelo sistema de estoque e vendas da Aura Parfum. Uso interno e confidencial.</p></div>`;
+}
+/* ---------- RELATÓRIO DE INVENTÁRIO ---------- */
+let invOp={zero:true,contagem:false};
+function inventarioHtml(op){
+  const d=t=>String(t).split('-').reverse().join('/'),agora=new Date();
+  const hora=agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  const ps=db.produtos.filter(p=>op.zero||p.estoque>0);
+  const grupos=[...GEN.map(([g,n])=>[n,ps.filter(p=>p.genero===g)]),['Sem gênero',ps.filter(p=>!GEN.some(x=>x[0]===p.genero))]].filter(([,l])=>l.length);
+  const tot=l=>({un:l.reduce((s,p)=>s+p.estoque,0),custo:l.reduce((s,p)=>s+p.estoque*p.custo,0),venda:l.reduce((s,p)=>s+p.estoque*p.preco,0)});
+  const T=tot(db.produtos),esg=db.produtos.filter(p=>p.estoque<=0),baixos=db.produtos.filter(p=>p.estoque>0&&p.estoque<=p.minimo);
+  const lin=(t,v,cls)=>`<tr class="${cls||''}"><td>${t}</td><td class="n">${v}</td></tr>`;
+  const ult=db.movs.filter(m=>m.tipo==='ajuste').map(m=>m.data).sort().pop();
+  return `<div class="rel"><div class="rel-cab"><div><div class="rel-marca">AURA <span>PARFUM</span></div><div class="rel-sub">Relatório de inventário</div></div>
+    <div class="rel-per"><b>Posição em ${d(hoje())}</b><br>Emitido às ${hora}</div></div>
+  <h3>Resumo</h3><table class="rel-t">
+    ${lin('Perfumes cadastrados',db.produtos.length)}${lin('Unidades em estoque',T.un)}
+    ${lin('Valor do estoque a custo',R(T.custo),'b')}${lin('Valor do estoque a preço de venda',R(T.venda),'b')}
+    ${lin('Lucro potencial',R(T.venda-T.custo),'tot')}</table>
+  <p class="rel-nota">Sem estoque: ${esg.length} · Abaixo do mínimo: ${baixos.length}${ult?' · Última conferência: '+d(ult):''}</p>
+  ${grupos.map(([nome,l])=>{const t=tot(l);return `<h3>${esc(nome)} (${l.length})</h3>
+   <table class="rel-g"><tr><th>Perfume</th><th class="n">Estoque</th><th class="n">Custo un.</th><th class="n">Valor a custo</th><th class="n">Preço</th><th class="n">Valor a preço</th>${op.contagem?'<th class="n" style="width:70px">Contagem</th>':''}</tr>
+   ${[...l].sort((a,b)=>a.nome.localeCompare(b.nome)).map(p=>`<tr><td>${esc(p.nome)}${p.ml?' '+esc(p.ml)+'ml':''}${p.estoque<=0?' <i>(esgotado)</i>':p.estoque<=p.minimo?' <i>(baixo)</i>':''}</td><td class="n">${p.estoque}</td><td class="n">${R(p.custo)}</td><td class="n">${R(p.estoque*p.custo)}</td><td class="n">${R(p.preco)}</td><td class="n">${R(p.estoque*p.preco)}</td>${op.contagem?'<td class="n" style="border-bottom:1px solid #999">&nbsp;</td>':''}</tr>`).join('')}
+   <tr class="tot"><td>Subtotal</td><td class="n">${t.un}</td><td></td><td class="n">${R(t.custo)}</td><td></td><td class="n">${R(t.venda)}</td>${op.contagem?'<td></td>':''}</tr></table>`}).join('')}
+  ${op.contagem?'<p class="rel-nota" style="margin-top:22px">Conferido por: ______________________________ &nbsp; Data: ____/____/________</p>':''}
+  <p class="rel-rod">Documento gerado pelo sistema de estoque e vendas da Aura Parfum. Uso interno.</p></div>`;
+}
+function imprimeInventario(){
+  document.getElementById('relatorio')?.remove();
+  const el=document.createElement('div');el.id='relatorio';el.innerHTML=inventarioHtml(invOp);document.body.appendChild(el);
+  const limpa=()=>{el.remove();removeEventListener('afterprint',limpa)};
+  addEventListener('afterprint',limpa);
+  setTimeout(()=>window.print(),100);
 }
 function imprimeRelatorio(tipo){
   if(!souDono())return;
