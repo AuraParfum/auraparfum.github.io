@@ -2394,6 +2394,8 @@ button.sm small{opacity:.7}
 .ped h3{font-family:var(--serif);font-size:20px}
 .pit{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .pit .pn{flex:1;min-width:0}.pit.feito .pn{opacity:.55;text-decoration:line-through}
+.sugl{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:4px 0}.sugl:empty{display:none}
+.sugl button{background:#fff;border:0;border-top:1px solid var(--line);text-align:left;padding:10px 12px;font-size:15px;cursor:pointer;font-family:inherit;color:var(--ink)}.sugl button:first-child{border-top:0}.sugl button:active,.sugl button:hover{background:#f6f2ec}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .chips button{background:#fff;border:1px solid var(--line);color:var(--ink);padding:6px 14px;border-radius:99px;cursor:pointer;font-size:13px;transition:.15s}
 .chips button:hover{border-color:var(--gold)}
@@ -2898,7 +2900,7 @@ function venda(){
     <div class="cli2" style="grid-column:1/-1"><label>Cliente</label>
       <div class="chips" style="margin:0 0 8px"><button class="${modoCli()==='existente'?'on':''}" onclick="vModo('existente')">Cliente cadastrado</button><button class="${modoCli()==='novo'?'on':''}" onclick="vModo('novo')">+ Cliente novo</button></div>
       ${modoCli()==='existente'
-        ?`<input id="v_cli" list="dl_cli" autocomplete="off" placeholder="Digite para buscar na sua lista (vazio = sem cliente)" value="${esc(vf.cli)}" oninput="vf.modo='existente';vf.cli=this.value;dicaCli()"><datalist id="dl_cli">${db.clientes.map(c=>`<option value="${esc(c.nome)}">`).join('')}</datalist><small id="v_dica" class="mut">${dicaCliTxt()}</small>`
+        ?`<input id="v_cli" autocomplete="off" placeholder="Digite o nome para buscar (vazio = sem cliente)" value="${esc(vf.cli)}" oninput="vf.modo='existente';vf.cli=this.value;dicaCli()" onfocus="dicaCli()"><div id="v_sug" class="sugl">${sugCliHtml()}</div><small id="v_dica" class="mut">${dicaCliTxt()}</small>`
         :`<div class="grid"><div><input id="v_cli" autocomplete="off" placeholder="Nome do cliente novo" value="${esc(vf.cli)}" oninput="vf.cli=this.value"></div><div><input id="v_tel" inputmode="tel" placeholder="Telefone / WhatsApp (opcional)" value="${esc(vf.tel||'')}" oninput="vf.tel=this.value"></div></div><small class="mut">Será cadastrado na sua lista de clientes ao finalizar.</small>`}
     </div>
     <div><label>Pagamento</label><select id="v_pg" onchange="vf.pg=this.value">${PAGTOS.map(x=>`<option ${vf.pg===x?'selected':''}>${x}</option>`).join('')}</select></div>
@@ -2913,8 +2915,15 @@ function venda(){
 const modoCli=()=>vf.modo||(vf.cli&&!db.clientes.some(c=>ckey(c.nome)===ckey(vf.cli))?'novo':'existente');
 function vModo(m){if(modoCli()===m)return;vf.modo=m;vf.cli='';vf.tel='';render()}
 function dicaCliTxt(){const n=(vf.cli||'').trim();if(!n)return 'Deixe vazio para venda sem cliente.';
-  const c=db.clientes.find(c=>ckey(c.nome)===ckey(n));return c?'✓ Cliente cadastrado'+(c.tel?' · '+esc(c.tel):''):'⚠ Não encontrei esse nome. Escolha da lista ou use “+ Cliente novo”.'}
-function dicaCli(){const e=$('#v_dica');if(e)e.innerHTML=dicaCliTxt()}
+  const c=db.clientes.find(c=>ckey(c.nome)===ckey(n));return c?'✓ Cliente cadastrado'+(c.tel?' · '+esc(c.tel):''):sugCliHtml()?'Toque no nome para escolher.':'⚠ Não encontrei esse nome. Escolha da lista ou use “+ Cliente novo”.'}
+function sugCliHtml(){
+  const q=bq(vf.cli||'').trim();if(!q)return '';
+  const l=db.clientes.filter(c=>bq(c.nome).includes(q)||dig(c.tel).includes(dig(q)||'#')).sort((a,b)=>(bq(a.nome).startsWith(q)?0:1)-(bq(b.nome).startsWith(q)?0:1)||a.nome.localeCompare(b.nome));
+  if(l.length===1&&ckey(l[0].nome)===ckey(vf.cli))return '';
+  return l.slice(0,6).map(c=>`<button type="button" onclick="escolheCli(${c.id})"><b>${esc(c.nome)}</b>${c.tel?`<span class="mut"> ${esc(c.tel)}</span>`:''}</button>`).join('')+(l.length>6?`<small class="mut" style="padding:4px 10px">+${l.length-6}… continue digitando</small>`:'');
+}
+function escolheCli(id){const c=db.clientes.find(x=>x.id===id);if(!c)return;vf.modo='existente';vf.cli=c.nome;$('#v_cli').value=c.nome;dicaCli()}
+function dicaCli(){const e=$('#v_dica');if(e)e.innerHTML=dicaCliTxt();const g=$('#v_sug');if(g)g.innerHTML=sugCliHtml()}
 function addCart(id){
   const p=prod(id);if(!p)return;
   const ja=cart.find(i=>i.pid===id),tot=(ja?ja.qtd:0)+1;
