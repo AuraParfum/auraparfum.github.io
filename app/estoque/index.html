@@ -2420,6 +2420,7 @@ details.fold[open]>summary{margin-bottom:14px}
 .thumb img,.timg img{width:100%;height:100%;object-fit:contain;background:#fff;display:block}   /* mostra a foto inteira, sem cortar o frasco */
 .thumb.big{width:96px;height:96px;cursor:default}
 .pn{display:flex;gap:12px;align-items:center}
+.bdg{background:var(--gold);color:#fff;border-radius:99px;font-size:10px;padding:0 6px;font-weight:700}
 .tinfo{position:absolute;top:8px;left:8px;z-index:2;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.94);border:1px solid var(--gold);color:var(--gold-d);display:flex;align-items:center;justify-content:center;font:italic 700 16px Georgia,serif;box-shadow:0 1px 4px rgba(0,0,0,.15)}
 .timg{width:100%;aspect-ratio:1/1;height:auto;border-radius:9px;background:#f3ede3;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#b9aa8f;margin-bottom:2px}
 .timg svg{width:34px;height:34px}
@@ -2630,7 +2631,8 @@ async function boot(){
     $('#app').innerHTML='<div class="card"><p>Sem conexão com a nuvem. Conecte-se à internet para abrir o app.</p><button class="b" onclick="boot()">Tentar de novo</button></div>';
     return;
   }
-  setSt('✓ Sincronizado');render();ouvir();
+  setSt('✓ Sincronizado');render();ouvir();carregaPre();
+  addEventListener('focus',carregaPre);
 }
 const $=s=>document.querySelector(s);
 const R=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -2657,10 +2659,10 @@ function render(){
   pendingRender=false;
   const TABS=TABS_ALL.filter(([k])=>k!=='financas'||souDono());
   if(!TABS.some(([k])=>k===tab))tab='painel';
-  $('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg><span>${n}</span></button>`).join('');
+  $('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg><span>${n}${k==='clientes'&&pre.length?` <b class="bdg">${pre.length}</b>`:''}</span></button>`).join('');
   $('#app').innerHTML=({painel,produtos,venda,encomendas,vendas,clientes,fiado,despesas,financas,dados})[tab]();
 }
-function go(t){tab=t;if(t==='financas')finLoaded=false;if(t==='despesas')despLoaded=false;render();if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t)}
+function go(t){tab=t;if(t==='clientes')carregaPre();if(t==='financas')finLoaded=false;if(t==='despesas')despLoaded=false;render();if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t)}
 
 /* ---------- GÊNERO ---------- */
 const GEN=[['masculino','Masculino'],['feminino','Feminino'],['unissex','Unissex']];
@@ -2786,8 +2788,8 @@ function produtos(){
   </table></div></div>
   ${cardCatalogo()}`;
 }
-const catCfg=()=>({ativo:false,whatsapp:'',titulo:'Aura Parfum',esgotados:true,...(db.config.catalogo||{})});
-const catUrl=()=>location.origin+'/';
+const catCfg=()=>({ativo:false,whatsapp:'',instagram:'',titulo:'Aura Parfum',esgotados:true,...(db.config.catalogo||{})});
+const catUrl=()=>location.origin+'/catalogo/';
 function setCat(k,v){db.config.catalogo={...catCfg(),[k]:v};save();toast('Salvo ✓');render()}
 function cardCatalogo(){
   const c=catCfg(),pub=db.produtos.filter(p=>p.publico!==false&&(c.esgotados||p.estoque>0)).length;
@@ -2797,6 +2799,7 @@ function cardCatalogo(){
     <div class="grid" style="margin-top:10px">
       <div><label>Título</label><input value="${esc(c.titulo)}" onchange="setCat('titulo',this.value.trim())"></div>
       <div><label>Seu WhatsApp para receber pedidos</label><input inputmode="tel" placeholder="44 99999-0000" value="${esc(c.whatsapp)}" onchange="setCat('whatsapp',this.value.trim())"></div>
+      <div><label>Instagram (aparece na página inicial do site)</label><input placeholder="@seuperfil" value="${esc(c.instagram)}" onchange="setCat('instagram',this.value.trim())"></div>
       <div style="grid-column:1/-1"><label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" style="width:auto;margin:0" ${c.esgotados?'checked':''} onchange="setCat('esgotados',this.checked)"> Mostrar perfumes sem estoque como “sob encomenda”</label></div></div>
     ${c.ativo?`<p style="margin:12px 0 4px;font-size:13px"><b>${pub}</b> perfume${pub===1?'':'s'} no catálogo. Link para enviar:</p>
       <div class="prev" style="background:#f6f2ec;border-color:var(--line);word-break:break-all">${esc(catUrl())}</div>
@@ -3115,15 +3118,54 @@ function filtraCli(){
   return db.clientes.filter(x=>!q||bq(x.nome).includes(q)||(x.tel||'').includes(cliQ.trim()))
     .map(x=>({c:x,...statsCli(x)})).sort((a,b)=>a.c.nome.localeCompare(b.c.nome));
 }
+/* ---------- CADASTROS ENVIADOS PELO SITE ---------- */
+let pre=[];
+async function carregaPre(){
+  if(!sb||!user)return;
+  try{const {data,error}=await sb.from('pre_cadastros').select('*').order('criado');
+    if(error)throw error;
+    const n=(data||[]).length;pre=data||[];
+    if(n!==(carregaPre.n||0)){carregaPre.n=n;if(!document.activeElement||!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))render()}
+  }catch(e){}
+}
+const dig=s=>String(s||'').replace(/\D/g,'');
+function preHtml(){
+  if(!pre.length)return '';
+  return `<div class="card" style="border-color:var(--gold)"><h2 style="margin:0 0 4px">Novos cadastros do site (${pre.length})</h2>
+  <p class="mut" style="margin:0 0 10px;font-size:13px">Clientes que se cadastraram na página inicial. Confira e aceite para entrarem na sua lista.</p>
+  ${pre.map(x=>`<div style="border-top:1px solid var(--line);padding:10px 0"><b>${esc(x.nome)}</b> <span class="mut">${esc(x.telefone)}</span><br>
+    <span class="mut" style="font-size:13px">📍 ${esc(x.endereco)}</span><br>
+    <span class="row" style="margin-top:8px"><button class="b sm" onclick="aceitaPre('${x.id}')">Aceitar</button><button class="b s sm" onclick="descartaPre('${x.id}')">Descartar</button></span></div>`).join('')}</div>`;
+}
+async function aceitaPre(id){
+  const x=pre.find(p=>p.id===id);if(!x)return;
+  const ex=db.clientes.find(c=>dig(c.tel)&&dig(c.tel)===dig(x.telefone));
+  if(ex){ex.endereco=ex.endereco||x.endereco;toast(`${ex.nome} já estava na lista; endereço atualizado`)}
+  else{
+    let nome=x.nome;if(db.clientes.some(c=>ckey(c.nome)===ckey(nome)))nome+=' (site)';
+    db.clientes.push({id:uid(),nome,tel:x.telefone,endereco:x.endereco,obs:'Cadastro pelo site'});toast('Cliente adicionado ✓')}
+  save();
+  const {error}=await sb.from('pre_cadastros').delete().eq('id',id);
+  if(error){toast('Adicionado, mas não consegui limpar o aviso');return}
+  pre=pre.filter(p=>p.id!==id);carregaPre.n=pre.length;render();
+}
+async function descartaPre(id){
+  const x=pre.find(p=>p.id===id);if(!x||!confirm(`Descartar o cadastro de ${x.nome}?`))return;
+  const {error}=await sb.from('pre_cadastros').delete().eq('id',id);
+  if(error){toast('Não consegui descartar');return}
+  pre=pre.filter(p=>p.id!==id);carregaPre.n=pre.length;render();
+}
 function clientes(){
   const c=cliEdit?db.clientes.find(x=>x.id===cliEdit):null;
   return `<details class="card fold" ${c||innerWidth>760?'open':''}><summary>${c?'Editar cliente':'Novo cliente'}</summary>
   <form onsubmit="salvaCli(event)"><div class="grid">
     <div><label>Nome</label><input id="c_nome" required value="${esc(c?.nome)}"></div>
     <div><label>Telefone / WhatsApp</label><input id="c_tel" inputmode="tel" value="${esc(c?.tel)}"></div>
+    <div><label>Endereço</label><input id="c_end" placeholder="rua, número, bairro, cidade" value="${esc(c?.endereco)}"></div>
     <div><label>Observações</label><input id="c_obs" placeholder="ex.: gosta de amadeirados" value="${esc(c?.obs)}"></div>
     <div class="row"><button class="b">${c?'Salvar':'Adicionar'}</button>${c?'<button type="button" class="b s" onclick="cliEdit=null;render()">Cancelar</button>':''}</div>
   </div></form></details>
+  ${preHtml()}
   ${recompraHtml()}
   <div class="card"><div class="row"><h2 style="margin:0">Clientes (${db.clientes.length})</h2>
     <input placeholder="Buscar nome ou telefone" value="${esc(cliQ)}" oninput="cliQ=this.value;$('#cli_lista').innerHTML=listaCli(filtraCli())" style="max-width:240px" class="right"></div>
@@ -3132,7 +3174,7 @@ function clientes(){
 function listaCli(lista){
   if(!lista.length)return '<p class="mut">Nenhum cliente encontrado.</p>';
   return `<div class="tw"><table class="rt g2"><tr><th>Cliente</th><th class="n">Compras</th><th class="n">Total</th><th>Última</th><th class="n">Fiado</th><th></th></tr>
-  ${lista.map(({c,vs,total,saldo,ult})=>`<tr><td class="ttl">${esc(c.nome)}<br><span class="mut" style="font-weight:400">${esc(c.tel)} ${esc(c.obs)}</span>${c.hist?`<br><span class="tag" title="Importado do app anterior; não entra no painel">App anterior: ${c.hist.compras} compra${c.hist.compras==1?'':'s'} · ${R(c.hist.total)}${c.hist.ultima?' · últ. '+c.hist.ultima.split('-').reverse().join('/'):''}</span>`:''}</td>
+  ${lista.map(({c,vs,total,saldo,ult})=>`<tr><td class="ttl">${esc(c.nome)}<br><span class="mut" style="font-weight:400">${esc(c.tel)} ${esc(c.obs)}</span>${c.endereco?`<br><span class="mut" style="font-weight:400;font-size:12px">📍 ${esc(c.endereco)}</span>`:''}${c.hist?`<br><span class="tag" title="Importado do app anterior; não entra no painel">App anterior: ${c.hist.compras} compra${c.hist.compras==1?'':'s'} · ${R(c.hist.total)}${c.hist.ultima?' · últ. '+c.hist.ultima.split('-').reverse().join('/'):''}</span>`:''}</td>
    <td class="n" data-l="Compras">${vs.length}</td><td class="n" data-l="Total">${R(total)}</td><td data-l="Última">${ult?ult.split('-').reverse().join('/'):'—'}</td>
    <td class="n" data-l="Fiado">${saldo>0.009?`<span class="tag low">${R(saldo)}</span>`:'—'}</td>
    <td class="n act">
@@ -3200,14 +3242,14 @@ function chamaRec(id){
 }
 function salvaCli(e){
   e.preventDefault();
-  const nome=$('#c_nome').value.trim(),tel=$('#c_tel').value.trim(),obs=$('#c_obs').value.trim();
+  const nome=$('#c_nome').value.trim(),tel=$('#c_tel').value.trim(),obs=$('#c_obs').value.trim(),endereco=$('#c_end').value.trim();
   if(db.clientes.some(x=>ckey(x.nome)===ckey(nome)&&x.id!==cliEdit)){toast('Já existe um cliente com esse nome');return}
   if(cliEdit){
     const c=db.clientes.find(x=>x.id===cliEdit),antigo=c.nome;
     db.vendas.forEach(v=>{if(ckey(v.cliente)===ckey(antigo))v.cliente=nome});
     db.pagamentos.forEach(p=>{if(ckey(p.cliente)===ckey(antigo))p.cliente=nome});
-    Object.assign(c,{nome,tel,obs});cliEdit=null;
-  }else db.clientes.push({id:uid(),nome,tel,obs});
+    Object.assign(c,{nome,tel,obs,endereco});cliEdit=null;
+  }else db.clientes.push({id:uid(),nome,tel,obs,endereco});
   save();toast('Cliente salvo');render();
 }
 function delCli(id){
