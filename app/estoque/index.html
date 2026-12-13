@@ -2700,6 +2700,8 @@ function painel(){
     <div class="kpi"><small>Estoque (a custo)</small><b>${R(valorEst)}</b></div>
   </div>
   ${(()=>{const l=cobrarHoje();return l.length?`<div class="card" style="border-color:var(--gold);cursor:pointer" onclick="go('fiado')"><h2 style="margin:0">Cobrar hoje (${l.length}) · ${R(l.reduce((s,x)=>s+x.vencido,0))}</h2><p class="mut" style="margin:4px 0 0;font-size:13px">${l.slice(0,3).map(x=>esc(x.c.nome)).join(', ')}${l.length>3?' e mais '+(l.length-3):''} · toque para ver</p></div>`:''})()}
+  ${(()=>{const l=saidasDoMes();if(!l.length)return '';const c=l.reduce((s,m)=>s+m.qtd*(m.custo||0),0),por={};l.forEach(m=>por[m.motivo]=(por[m.motivo]||0)+m.qtd);
+    return `<div class="card"><h2 style="margin:0 0 4px">Saídas sem venda no mês</h2><p style="margin:0">${l.reduce((s,m)=>s+m.qtd,0)} un. · custo <b>${R(c)}</b></p><p class="mut" style="margin:4px 0 0;font-size:13px">${Object.entries(por).map(([k,v])=>`${esc(k)}: ${v}`).join(' · ')}</p></div>`})()}
   ${reposicaoHtml()}
   <div class="card"><h2>Estoque baixo</h2>
   ${baixos.length?`<div class="tw"><table><tr><th>Produto</th><th class="n">Estoque</th><th class="n">Mínimo</th></tr>
@@ -2788,9 +2790,11 @@ function produtos(){
     <td class="n" data-l="Estoque"><span class="tag ${p.estoque<=p.minimo?'low':'ok'}">${p.estoque}</span></td>
     <td class="n act">
       <button class="b s sm" onclick="entrada(${p.id})">+ Entrada</button>
+      ${p.estoque>0?`<button class="b s sm" onclick="saidaForm(${p.id})">− Saída</button>`:''}
       <button class="b s sm" onclick="editaProd(${p.id})">Editar</button>
       <button class="b d sm" onclick="delProd(${p.id})">✕</button></td></tr>`}).join('')||'<tr><td colspan="6" class="mut">Nenhum produto cadastrado.</td></tr>'}
   </table></div></div>
+  ${saidasHtml()}
   ${cardCatalogo()}`;
 }
 const catCfg=()=>({ativo:false,whatsapp:'',instagram:'',titulo:'Aura Parfum',esgotados:true,...(db.config.catalogo||{})});
@@ -2843,6 +2847,40 @@ function entrada(id){
   p.estoque+=q;p.custo=num(c)||p.custo;
   db.movs.push({id:uid(),data:hoje(),pid:id,qtd:q,tipo:'entrada'});
   save();toast('Entrada registrada');render();
+}
+/* ---------- SAÍDAS QUE NÃO SÃO VENDA ---------- */
+const MOTIVOS_SAIDA=['Amostra','Presente / brinde','Perda ou quebra','Uso próprio','Outro'];
+const saidasDoMes=()=>db.movs.filter(m=>m.tipo==='saida'&&m.data.startsWith(hoje().slice(0,7)));
+function saidaForm(id){
+  const p=prod(id);if(!p)return;
+  abreModal(`<h3 style="margin:0 0 4px">Saída sem venda</h3><div class="mut" style="margin-bottom:10px">${esc(p.nome)} ${p.ml?esc(p.ml)+'ml':''} · ${p.estoque} em estoque</div>
+    <div class="grid"><div><label>Quantidade</label><input id="sa_q" type="number" min="1" max="${p.estoque}" value="1" inputmode="numeric"></div>
+    <div><label>Motivo</label><select id="sa_m">${MOTIVOS_SAIDA.map(m=>`<option>${m}</option>`).join('')}</select></div>
+    <div style="grid-column:1/-1"><label>Observação (opcional)</label><input id="sa_o" maxlength="120" placeholder="ex.: amostra para a Maria"></div></div>
+    <p class="mut" style="font-size:12px">Baixa o estoque sem entrar nas vendas nem no lucro. O custo aparece como "Saídas sem venda" no Painel.</p>
+    <div class="row"><button class="b" onclick="salvaSaida(${id})">Registrar saída</button><button class="b s" onclick="fechaModal()">Cancelar</button></div>`);
+}
+function salvaSaida(id){
+  const p=prod(id);if(!p)return;
+  const q=Math.round(num($('#sa_q').value));
+  if(!q||q<1){toast('Informe a quantidade');return}
+  if(q>p.estoque){toast(`Só há ${p.estoque} em estoque`);return}
+  p.estoque-=q;
+  db.movs.push({id:uid(),data:hoje(),pid:id,qtd:q,tipo:'saida',motivo:$('#sa_m').value,obs:$('#sa_o').value.trim(),custo:p.custo});
+  save();fechaModal();toast('Saída registrada ✓');render();
+}
+function desfazSaida(mid){
+  const m=db.movs.find(x=>x.id===mid);if(!m||!confirm('Desfazer esta saída? O estoque volta.'))return;
+  const p=prod(m.pid);if(p)p.estoque+=m.qtd;
+  db.movs=db.movs.filter(x=>x.id!==mid);save();toast('Saída desfeita');render();
+}
+function saidasHtml(){
+  const l=db.movs.filter(m=>m.tipo==='saida').sort((a,b)=>b.data.localeCompare(a.data)||b.id-a.id).slice(0,15);
+  if(!l.length)return '';
+  return `<details class="card fold"><summary>Saídas sem venda (${l.length} recentes)</summary><div class="tw"><table class="rt">
+   <tr><th>Data</th><th>Produto</th><th class="n">Qtd</th><th>Motivo</th><th></th></tr>
+   ${l.map(m=>{const p=prod(m.pid);return `<tr><td>${dmy(m.data)}</td><td class="ttl">${esc(p?p.nome:'(produto removido)')}${m.obs?`<br><span class="mut" style="font-weight:400;font-size:12px">${esc(m.obs)}</span>`:''}</td>
+   <td class="n">${m.qtd}</td><td>${esc(m.motivo)}</td><td class="n act"><button class="b s sm" onclick="desfazSaida(${m.id})">Desfazer</button></td></tr>`}).join('')}</table></div></details>`;
 }
 function delProd(id){
   const p=prod(id);
@@ -3329,6 +3367,7 @@ const cfgRepo=()=>({dias:60,cobertura:45,...(db.config.repo||{})});
 function sugestaoRepo(){
   const {dias,cobertura}=cfgRepo(),ini=addDias(hoje(),-dias);
   const vend={};db.vendas.filter(v=>v.data>=ini).forEach(v=>v.itens.forEach(i=>{if(i.pid)vend[i.pid]=(vend[i.pid]||0)+i.qtd}));
+  db.movs.filter(m=>m.tipo==='saida'&&m.data>=ini&&m.motivo!=='Perda ou quebra').forEach(m=>{vend[m.pid]=(vend[m.pid]||0)+m.qtd});
   const ped={};(db.encomendas||[]).filter(e=>e.status!=='entregue').forEach(e=>e.itens.forEach(i=>{if(i.pid&&!i.ok)ped[i.pid]=(ped[i.pid]||0)+i.qtd}));
   return db.produtos.map(p=>{
     const q=vend[p.id]||0,taxa=q/dias,pd=ped[p.id]||0;
