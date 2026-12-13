@@ -48,7 +48,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:20px}
 <body>
 <header><a href="../" style="text-decoration:none"><div class="b1">AURA<span class="b2">PARFUM</span></div></a><p id="sub">Nosso catálogo</p></header>
 <main id="app"><p class="msg">Carregando o catálogo…</p></main>
-<footer>Preços e disponibilidade sujeitos a alteração.</footer>
+<footer>Preços e disponibilidade sujeitos a alteração. · <a href="../privacidade/" style="color:inherit">Privacidade</a></footer>
 <script src="notas.js"></script>
 <script>
 document.head.insertAdjacentHTML('beforeend','<style>'+NOTAS_CSS+'.nlbl{font-size:12px;font-weight:600;color:var(--gold-d);margin-top:4px}</style>');
@@ -96,7 +96,7 @@ function abreRec(){
   <form onsubmit="enviaRec(event)"><input type="text" id="r_p" maxlength="150" placeholder="Nome do perfume (ex.: Sauvage Elixir)" required>
     <input type="text" id="r_n" maxlength="100" placeholder="Seu nome" required>
     <input type="text" id="r_c" maxlength="100" placeholder="Seu WhatsApp com DDD" inputmode="tel" required>
-    <p class="sub" style="margin:0">Usamos seu contato só para avisar sobre o perfume e novidades da Aura.</p>
+    <p class="sub" style="margin:0">Usamos seu contato só para avisar sobre o perfume e novidades da Aura. <a href="../privacidade/" target="_blank" rel="noopener">Privacidade</a></p>
     <input class="hp" type="text" id="r_s" tabindex="-1" autocomplete="off" aria-hidden="true">
     <p class="er" id="r_e"></p><button class="send">Enviar sugestão</button></form>`;
   $('#r_p').focus();
