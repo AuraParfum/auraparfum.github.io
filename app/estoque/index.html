@@ -2895,7 +2895,12 @@ function venda(){
     <div class="ci-t">${R(i.preco*i.qtd)}</div>
     <button class="b d sm ci-x" onclick="cart.splice(${x},1);render()" aria-label="remover">✕</button></div>`).join('')}
   <div class="grid" style="margin-top:16px">
-    <div><label>Cliente</label><input id="v_cli" list="dl_cli" autocomplete="off" value="${esc(vf.cli)}" oninput="vf.cli=this.value"><datalist id="dl_cli">${db.clientes.map(c=>`<option value="${esc(c.nome)}">`).join('')}</datalist></div>
+    <div class="cli2" style="grid-column:1/-1"><label>Cliente</label>
+      <div class="chips" style="margin:0 0 8px"><button class="${modoCli()==='existente'?'on':''}" onclick="vModo('existente')">Cliente cadastrado</button><button class="${modoCli()==='novo'?'on':''}" onclick="vModo('novo')">+ Cliente novo</button></div>
+      ${modoCli()==='existente'
+        ?`<input id="v_cli" list="dl_cli" autocomplete="off" placeholder="Digite para buscar na sua lista (vazio = sem cliente)" value="${esc(vf.cli)}" oninput="vf.modo='existente';vf.cli=this.value;dicaCli()"><datalist id="dl_cli">${db.clientes.map(c=>`<option value="${esc(c.nome)}">`).join('')}</datalist><small id="v_dica" class="mut">${dicaCliTxt()}</small>`
+        :`<div class="grid"><div><input id="v_cli" autocomplete="off" placeholder="Nome do cliente novo" value="${esc(vf.cli)}" oninput="vf.cli=this.value"></div><div><input id="v_tel" inputmode="tel" placeholder="Telefone / WhatsApp (opcional)" value="${esc(vf.tel||'')}" oninput="vf.tel=this.value"></div></div><small class="mut">Será cadastrado na sua lista de clientes ao finalizar.</small>`}
+    </div>
     <div><label>Pagamento</label><select id="v_pg" onchange="vf.pg=this.value">${PAGTOS.map(x=>`<option ${vf.pg===x?'selected':''}>${x}</option>`).join('')}</select></div>
     <div><label>Desconto (R$)</label><input id="v_desc" inputmode="decimal" value="${esc(vf.desc)}" oninput="vf.desc=this.value;totalVenda()"></div>
     <div><label>Data</label><input id="v_data" type="date" value="${vf.data||hoje()}" onchange="vf.data=this.value"></div>
@@ -2905,6 +2910,11 @@ function venda(){
   :'<p class="mut">Toque nos perfumes acima para montar a venda.</p>'}</div>
   ${cart.length?`<div class="cartbar" onclick="document.getElementById('cart').scrollIntoView({behavior:'smooth'})"><span>${nItens} ${nItens>1?'itens':'item'} · <b>${R(sub)}</b></span><span>Ver carrinho ›</span></div><div class="mobsp"></div>`:''}`;
 }
+const modoCli=()=>vf.modo||(vf.cli&&!db.clientes.some(c=>ckey(c.nome)===ckey(vf.cli))?'novo':'existente');
+function vModo(m){if(modoCli()===m)return;vf.modo=m;vf.cli='';vf.tel='';render()}
+function dicaCliTxt(){const n=(vf.cli||'').trim();if(!n)return 'Deixe vazio para venda sem cliente.';
+  const c=db.clientes.find(c=>ckey(c.nome)===ckey(n));return c?'✓ Cliente cadastrado'+(c.tel?' · '+esc(c.tel):''):'⚠ Não encontrei esse nome. Escolha da lista ou use “+ Cliente novo”.'}
+function dicaCli(){const e=$('#v_dica');if(e)e.innerHTML=dicaCliTxt()}
 function addCart(id){
   const p=prod(id);if(!p)return;
   const ja=cart.find(i=>i.pid===id),tot=(ja?ja.qtd:0)+1;
@@ -2927,13 +2937,18 @@ function fechaVenda(){
   const sub=cart.reduce((s,i)=>s+i.preco*i.qtd,0);
   if($('#v_pg').value==='Fiado'&&!$('#v_cli').value.trim()){toast('Informe o cliente para vender fiado');return}
   const desc=Math.min(sub,Math.max(0,num($('#v_desc').value)));
-  const nomeCli=$('#v_cli').value.trim();
+  const nomeCli=$('#v_cli').value.trim(),telCli=($('#v_tel')||{value:''}).value.trim();
+  const jaExiste=db.clientes.some(c=>ckey(c.nome)===ckey(nomeCli));
+  if(modoCli()==='existente'&&nomeCli&&!jaExiste){toast('Cliente não encontrado. Escolha da lista ou use “+ Cliente novo”');return}
+  if(modoCli()==='novo'){
+    if(!nomeCli){toast('Informe o nome do cliente novo');return}
+    if(jaExiste){toast('Já existe um cliente com esse nome. Use “Cliente cadastrado”');return}}
   let custo=0;
   const itens=cart.map(i=>{const p=prod(i.pid);if(!p||p.estoque<i.qtd)return null;
     custo+=p.custo*i.qtd;return {...i,custo:p.custo}});
   if(itens.includes(null)){toast('Estoque insuficiente, revise o carrinho');return}
   itens.forEach(i=>{prod(i.pid).estoque-=i.qtd});
-  if(nomeCli&&!db.clientes.some(c=>ckey(c.nome)===ckey(nomeCli)))db.clientes.push({id:uid(),nome:nomeCli,tel:'',obs:''});
+  if(nomeCli&&!jaExiste)db.clientes.push({id:uid(),nome:nomeCli,tel:telCli,obs:''});
   db.vendas.push({id:uid(),data:$('#v_data').value||hoje(),cliente:ex_nome(nomeCli),pagto:$('#v_pg').value,
     itens,desconto:desc,total:sub-desc,lucro:sub-desc-custo,fiado:$('#v_pg').value==='Fiado'});
   const enc=db.encomendas.find(e=>e.id===vf.enc&&e.status!=='entregue');
