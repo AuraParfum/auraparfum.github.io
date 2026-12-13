@@ -3383,7 +3383,7 @@ function reposicaoHtml(){
     ${l.map(x=>`<tr><td class="ttl">${esc(x.p.nome)} <span class="mut">${esc(x.p.ml)}ml</span><br><span class="mut" style="font-size:12px;font-weight:400">vendeu ${x.q} em ${dias} dias${x.pd?` · ${x.pd} em encomendas`:''}</span></td>
     <td class="n" data-l="Estoque">${x.p.estoque}</td><td class="n" data-l="Dura">${x.dur===Infinity?'—':x.dur<1?'< 1 dia':Math.round(x.dur)+' dias'}</td>
     <td class="n" data-l="Repor"><span class="tag low">${x.falta}</span></td></tr>`).join('')}</table></div>
-    <p class="mut" style="font-size:13px;margin:8px 0">Total: <b>${l.reduce((s,x)=>s+x.falta,0)} un.</b>${souDono()?` · custo estimado <b>${R(custo)}</b>`:''}</p>
+    <p class="mut" style="font-size:13px;margin:8px 0">Total: <b>${l.reduce((s,x)=>s+x.falta,0)} un.</b> · custo estimado <b>${R(custo)}</b></p>
     <button class="b s sm" onclick="copiaRepo()">Copiar lista</button>`
    :`<p class="mut" style="margin:0">Estoque suficiente para ${cobertura} dias. 👍</p>`}
   <details style="margin-top:10px"><summary class="mut" style="cursor:pointer;font-size:13px">Ajustar cálculo</summary>
