@@ -2701,6 +2701,8 @@ function painel(){
     <div class="kpi"><small>Estoque (a custo)</small><b>${R(valorEst)}</b></div>
   </div>
   ${(()=>{const l=cobrarHoje();return l.length?`<div class="card" style="border-color:var(--gold);cursor:pointer" onclick="go('fiado')"><h2 style="margin:0">Cobrar hoje (${l.length}) · ${R(l.reduce((s,x)=>s+x.vencido,0))}</h2><p class="mut" style="margin:4px 0 0;font-size:13px">${l.slice(0,3).map(x=>esc(x.c.nome)).join(', ')}${l.length>3?' e mais '+(l.length-3):''} · toque para ver</p></div>`:''})()}
+  ${metaHtml()}
+  ${graficosHtml()}
   ${(()=>{const l=saidasDoMes();if(!l.length)return '';const c=l.reduce((s,m)=>s+m.qtd*(m.custo||0),0),por={};l.forEach(m=>por[m.motivo]=(por[m.motivo]||0)+m.qtd);
     return `<div class="card"><h2 style="margin:0 0 4px">Saídas sem venda no mês</h2><p style="margin:0">${l.reduce((s,m)=>s+m.qtd,0)} un. · custo <b>${R(c)}</b></p><p class="mut" style="margin:4px 0 0;font-size:13px">${Object.entries(por).map(([k,v])=>`${esc(k)}: ${v}`).join(' · ')}</p></div>`})()}
   ${(()=>{const l=ajustes().filter(m=>m.data.startsWith(hoje().slice(0,7))&&m.qtd<0);if(!l.length)return '';
@@ -3260,6 +3262,103 @@ async function carregaPre(){
     const n=(data||[]).length;pre=data||[];
     if(n!==(carregaPre.n||0)){carregaPre.n=n;if(!document.activeElement||!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))render()}
   }catch(e){}
+}
+/* ---------- METAS E GRÁFICOS ---------- */
+const MES_ABR=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const VZ={ouro:'#b08d3c',azul:'#3b6ea5',txt:'#1f1a17',mut:'#7d7269',grade:'#ebe4d9',sup:'#ffffff'};
+const fmtK=v=>v>=10000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':Math.round(v).toLocaleString('pt-BR');
+const fmtRs=v=>'R$ '+Math.round(v).toLocaleString('pt-BR');
+function niceMax(v){if(v<=0)return 100;const e=Math.pow(10,Math.floor(Math.log10(v))),f=v/e;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e}
+const metaFat=()=>+((db.config.meta||{}).fat)||0;
+function totMes(m){const vs=db.vendas.filter(v=>v.data.startsWith(m));const fat=vs.reduce((s,v)=>s+v.total,0),lucro=vs.reduce((s,v)=>s+v.lucro,0);return {m,fat,lucro,custo:fat-lucro,n:vs.length}}
+function metaHtml(){
+  const m=hoje().slice(0,7),t=totMes(m),meta=metaFat(),dim=new Date(+m.slice(0,4),+m.slice(5),0).getDate(),dia=+hoje().slice(8);
+  const pct=meta?Math.min(100,t.fat/meta*100):0,resta=Math.max(0,dim-dia),falta=Math.max(0,meta-t.fat),proj=dia?t.fat/dia*dim:0;
+  return `<div class="card"><div class="row"><h2 style="margin:0">Meta do mês</h2><span class="right mut" style="font-size:13px">${MES_ABR[+m.slice(5)-1]}/${m.slice(0,4)}</span></div>
+  ${meta?`<p style="margin:10px 0 6px;font-size:18px"><b>${R(t.fat)}</b> <span class="mut" style="font-size:14px">de ${R(meta)} · ${Math.floor(pct)}%</span></p>
+   <div style="height:8px;background:${VZ.grade};border-radius:4px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${VZ.ouro};border-radius:4px"></div></div>
+   <p class="mut" style="margin:8px 0 0;font-size:13px">${falta<=0?'Meta batida! 🎉':`Faltam <b>${R(falta)}</b>${resta?` · cerca de <b>${R(falta/resta)}</b> por dia nos ${resta} dias que restam`:''}`}${proj&&falta>0?`<br>No ritmo atual o mês fecha em ${R(proj)}.`:''}</p>`
+  :`<p class="mut" style="margin:8px 0 0;font-size:13px">Defina uma meta de faturamento para acompanhar o progresso e o ritmo do mês.</p>`}
+  <details style="margin-top:10px"><summary class="mut" style="cursor:pointer;font-size:13px">${meta?'Alterar meta':'Definir meta'}</summary>
+   <div class="row" style="margin-top:8px"><input id="meta_v" inputmode="decimal" placeholder="Meta de faturamento mensal (R$)" value="${meta?String(meta).replace('.',','):''}" style="max-width:240px"><button class="b sm" onclick="salvaMeta()">Salvar</button>${meta?'<button class="b s sm" onclick="salvaMeta(true)">Remover</button>':''}</div></details></div>`;
+}
+function salvaMeta(zera){
+  const v=zera?0:num($('#meta_v').value);
+  if(!zera&&v<=0){toast('Informe um valor maior que zero');return}
+  db.config.meta=v?{fat:v}:null;save();toast(v?'Meta salva ✓':'Meta removida');render();
+}
+/* dica flutuante (usa textContent: nada de HTML vindo de dados) */
+function vzMostra(ev,titulo,linhas){
+  let t=document.getElementById('vz_tip');
+  if(!t){t=document.createElement('div');t.id='vz_tip';t.style.cssText='position:fixed;z-index:60;pointer-events:none;background:#1f1a17;color:#fff;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.5;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:220px';document.body.appendChild(t)}
+  t.textContent='';const h=document.createElement('div');h.style.cssText='opacity:.75;margin-bottom:2px';h.textContent=titulo;t.appendChild(h);
+  linhas.forEach(([n,v,c])=>{const r=document.createElement('div');r.style.cssText='display:flex;align-items:center;gap:6px;justify-content:space-between';
+    const l=document.createElement('span');l.style.cssText='display:flex;align-items:center;gap:6px;opacity:.85';
+    if(c){const k=document.createElement('i');k.style.cssText='width:10px;height:3px;border-radius:2px;background:'+c;l.appendChild(k)}
+    l.appendChild(document.createTextNode(n));const b=document.createElement('b');b.textContent=v;r.appendChild(l);r.appendChild(b);t.appendChild(r)});
+  t.style.display='block';const w=t.offsetWidth,x=Math.min(innerWidth-w-8,Math.max(8,ev.clientX-w/2));
+  t.style.left=x+'px';t.style.top=Math.max(8,ev.clientY-t.offsetHeight-14)+'px';
+}
+const vzEsconde=()=>{const t=document.getElementById('vz_tip');if(t)t.style.display='none'};
+addEventListener('scroll',vzEsconde,{passive:true});
+function rrTop(x,y,w,h,r){r=Math.min(r,h,w/2);return `M${x},${y+r}a${r},${r} 0 0 1 ${r},${-r}h${w-2*r}a${r},${r} 0 0 1 ${r},${r}v${h-r}h${-w}z`}
+let VZm=[];
+function graficosHtml(){
+  const hj=hoje(),[ya,ma]=[+hj.slice(0,4),+hj.slice(5,7)];
+  VZm=Array.from({length:6},(_,i)=>{const d=new Date(ya,ma-1-(5-i),1);return totMes(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))});
+  const meta=metaFat(),W=360,H=206,ml=44,mr=10,mt=16,mb=26,pw=W-ml-mr,ph=H-mt-mb;
+  const max=niceMax(Math.max(meta,...VZm.map(x=>x.fat),1)),y=v=>mt+ph*(1-v/max),band=pw/6,bw=24;
+  const grade=[0,.25,.5,.75,1].map(f=>`<line x1="${ml}" x2="${W-mr}" y1="${y(max*f)}" y2="${y(max*f)}" stroke="${VZ.grade}" stroke-width="1"/><text x="${ml-6}" y="${y(max*f)+3.5}" text-anchor="end" font-size="10" fill="${VZ.mut}">${fmtK(max*f)}</text>`).join('');
+  const cols=VZm.map((x,i)=>{const cx=ml+band*(i+.5),lp=Math.max(0,x.lucro),cu=Math.max(0,x.fat-lp),y0=y(0),yc=y(cu),yt=y(cu+lp);
+    const hc=y0-yc,hl=(yc-yt)-(cu>0&&lp>0?2:0);
+    return `<g class="vzc" data-i="${i}" onpointermove="vzTipMes(event,${i})" onpointerdown="vzTipMes(event,${i})" onpointerleave="vzEsconde()">
+      <rect x="${cx-band/2}" y="${mt}" width="${band}" height="${ph+mb-4}" fill="transparent"/>
+      ${cu>0?`<rect x="${cx-bw/2}" y="${yc}" width="${bw}" height="${hc}" fill="${VZ.azul}"${lp<=0?` rx="0"`:''}/>`:''}
+      ${lp>0?`<path d="${rrTop(cx-bw/2,yt,bw,Math.max(hl,2),4)}" fill="${VZ.ouro}"/>`:''}
+      ${i===5&&x.fat>0?`<text x="${cx}" y="${y(x.fat)-5}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${VZ.txt}">${fmtRs(x.fat)}</text>`:''}
+      <text x="${cx}" y="${H-8}" text-anchor="middle" font-size="10.5" fill="${VZ.mut}">${MES_ABR[+x.m.slice(5)-1]}</text></g>`}).join('');
+  const linMeta=meta?`<line x1="${ml}" x2="${W-mr}" y1="${y(meta)}" y2="${y(meta)}" stroke="${VZ.mut}" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-mr}" y="${y(meta)-4}" text-anchor="end" font-size="10" fill="${VZ.mut}">Meta ${fmtRs(meta)}</text>`:'';
+  const tem=VZm.some(x=>x.fat>0);
+  return `<div class="card"><h2 style="margin:0 0 2px">Faturamento por mês</h2>
+   <p class="mut" style="margin:0 0 6px;font-size:13px">Últimos 6 meses: a barra inteira é o faturamento, dividido em custo e lucro.</p>
+   <div class="row" style="gap:14px;font-size:12px;margin-bottom:4px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${VZ.ouro};margin-right:5px"></i>Lucro</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${VZ.azul};margin-right:5px"></i>Custo</span></div>
+   ${tem?`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Faturamento mensal dos últimos 6 meses, dividido em custo e lucro" style="display:block;touch-action:pan-y">${grade}${cols}${linMeta}</svg>`:'<p class="mut">Ainda não há vendas nesses meses.</p>'}
+   <details style="margin-top:8px"><summary class="mut" style="cursor:pointer;font-size:13px">Ver como tabela</summary><div class="tw"><table><tr><th>Mês</th><th class="n">Vendas</th><th class="n">Faturamento</th><th class="n">Custo</th><th class="n">Lucro</th></tr>
+   ${[...VZm].reverse().map(x=>`<tr><td>${MES_ABR[+x.m.slice(5)-1]}/${x.m.slice(2,4)}</td><td class="n">${x.n}</td><td class="n">${R(x.fat)}</td><td class="n">${R(x.custo)}</td><td class="n">${R(x.lucro)}</td></tr>`).join('')}</table></div></details></div>
+  ${acumuladoHtml()}`;
+}
+function vzTipMes(ev,i){const x=VZm[i];vzMostra(ev,MES_ABR[+x.m.slice(5)-1]+'/'+x.m.slice(0,4),[['Faturamento',R(x.fat)],['Lucro',R(x.lucro),VZ.ouro],['Custo',R(x.custo),VZ.azul],['Vendas',String(x.n)]])}
+let VZd=null;
+function acumuladoHtml(){
+  const m=hoje().slice(0,7),dim=new Date(+m.slice(0,4),+m.slice(5),0).getDate(),dia=+hoje().slice(8),meta=metaFat();
+  const porDia=Array(dim+1).fill(0);db.vendas.filter(v=>v.data.startsWith(m)).forEach(v=>{porDia[+v.data.slice(8)]+=v.total});
+  const acum=[];let s=0;for(let d=1;d<=dia;d++){s+=porDia[d];acum.push(s)}
+  VZd={m,dim,dia,meta,acum,porDia};
+  if(!acum[acum.length-1])return '';
+  const W=360,H=200,ml=44,mr=10,mt=16,mb=26,pw=W-ml-mr,ph=H-mt-mb,max=niceMax(Math.max(meta,acum[acum.length-1],1));
+  const x=d=>ml+pw*(d-1)/Math.max(1,dim-1),y=v=>mt+ph*(1-v/max);
+  const grade=[0,.5,1].map(f=>`<line x1="${ml}" x2="${W-mr}" y1="${y(max*f)}" y2="${y(max*f)}" stroke="${VZ.grade}" stroke-width="1"/><text x="${ml-6}" y="${y(max*f)+3.5}" text-anchor="end" font-size="10" fill="${VZ.mut}">${fmtK(max*f)}</text>`).join('');
+  const pts=acum.map((v,i)=>`${x(i+1).toFixed(1)},${y(v).toFixed(1)}`).join(' '),ult=acum.length;
+  const area=`M${x(1)},${y(0)} L${pts.replace(/ /g,' L')} L${x(ult)},${y(0)}Z`;
+  const ritmo=meta?`<line x1="${x(1)}" y1="${y(meta/dim)}" x2="${x(dim)}" y2="${y(meta)}" stroke="${VZ.mut}" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-mr}" y="${y(meta)-5}" text-anchor="end" font-size="10" fill="${VZ.mut}">Meta ${fmtRs(meta)}</text>`:'';
+  const ticks=[1,Math.round(dim/3),Math.round(dim*2/3),dim].filter((v,i,a)=>a.indexOf(v)===i).map(d=>`<text x="${x(d)}" y="${H-8}" text-anchor="middle" font-size="10.5" fill="${VZ.mut}">${d}</text>`).join('');
+  return `<div class="card"><h2 style="margin:0 0 2px">Acumulado do mês</h2>
+   <p class="mut" style="margin:0 0 6px;font-size:13px">Quanto você já faturou em cada dia${meta?', comparado com o ritmo necessário para bater a meta':''}.</p>
+   <svg id="vz_cum" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Faturamento acumulado no mês" style="display:block;touch-action:pan-y" onpointermove="vzTipDia(event)" onpointerdown="vzTipDia(event)" onpointerleave="vzEsconde();vzCruz(null)">
+    ${grade}${ritmo}<path d="${area}" fill="${VZ.ouro}" fill-opacity=".1"/><polyline points="${pts}" fill="none" stroke="${VZ.ouro}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <line id="vz_cr" x1="0" x2="0" y1="${mt}" y2="${mt+ph}" stroke="${VZ.mut}" stroke-width="1" style="display:none"/>
+    <circle cx="${x(ult)}" cy="${y(acum[ult-1])}" r="4.5" fill="${VZ.ouro}" stroke="${VZ.sup}" stroke-width="2"/>
+    <text x="${Math.min(x(ult),W-mr-2)}" y="${y(acum[ult-1])-9}" text-anchor="${ult>dim*.8?'end':'middle'}" font-size="10.5" font-weight="600" fill="${VZ.txt}">${fmtRs(acum[ult-1])}</text>
+    ${ticks}<rect x="${ml}" y="${mt}" width="${pw}" height="${ph}" fill="transparent"/></svg></div>`;
+}
+function vzCruz(px){const c=document.getElementById('vz_cr');if(!c)return;if(px===null){c.style.display='none';return}c.setAttribute('x1',px);c.setAttribute('x2',px);c.style.display=''}
+function vzTipDia(ev){
+  if(!VZd)return;const svg=document.getElementById('vz_cum'),r=svg.getBoundingClientRect(),W=360,ml=44,mr=10,pw=W-ml-mr;
+  const ux=(ev.clientX-r.left)/r.width*W;let d=Math.round((ux-ml)/pw*(VZd.dim-1))+1;d=Math.max(1,Math.min(VZd.acum.length,d));
+  vzCruz(ml+pw*(d-1)/Math.max(1,VZd.dim-1));
+  const l=[['Acumulado',R(VZd.acum[d-1]),VZ.ouro],['Vendido no dia',R(VZd.porDia[d])]];
+  if(VZd.meta)l.push(['Ritmo da meta',R(VZd.meta*d/VZd.dim),VZ.mut]);
+  vzMostra(ev,'Dia '+d,l);
 }
 /* ---------- HISTÓRICO (quem fez o quê) ---------- */
 // guarda uma foto dos dados após cada sincronização; a cada save() compara e anota o que mudou
