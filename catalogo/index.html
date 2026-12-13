@@ -91,6 +91,13 @@ function tela(){
     <input type="search" id="q" placeholder="Buscar perfume…" value="${esc(q)}" autocomplete="off" oninput="q=bq(this.value);$('#lst').innerHTML=lista()">
     <div id="lst">${lista()}</div>`;
 }
+// imagem que falhou (rede instável): tenta de novo até 2 vezes
+document.addEventListener('error',e=>{
+  const i=e.target;if(!i||i.tagName!=='IMG')return;
+  const n=+(i.dataset.r||0);if(n>=2)return;i.dataset.r=n+1;
+  const u=i.getAttribute('src').split('?')[0];
+  setTimeout(()=>{i.src=u+'?r='+(n+1)},1200*(n+1));
+},true);
 function abreRec(){
   $('#rec').innerHTML=`<b>Qual perfume você gostaria de ver aqui?</b>
   <form onsubmit="enviaRec(event)"><input type="text" id="r_p" maxlength="150" placeholder="Nome do perfume (ex.: Sauvage Elixir)" required>
