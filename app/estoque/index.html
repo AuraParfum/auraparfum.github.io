@@ -2701,6 +2701,7 @@ function painel(){
     <div class="kpi"><small>Estoque (a custo)</small><b>${R(valorEst)}</b></div>
   </div>
   ${(()=>{const l=cobrarHoje();return l.length?`<div class="card" style="border-color:var(--gold);cursor:pointer" onclick="go('fiado')"><h2 style="margin:0">Cobrar hoje (${l.length}) · ${R(l.reduce((s,x)=>s+x.vencido,0))}</h2><p class="mut" style="margin:4px 0 0;font-size:13px">${l.slice(0,3).map(x=>esc(x.c.nome)).join(', ')}${l.length>3?' e mais '+(l.length-3):''} · toque para ver</p></div>`:''})()}
+  ${avisoRecompraHtml()}
   ${metaHtml()}
   ${graficosHtml()}
   ${(()=>{const l=saidasDoMes();if(!l.length)return '';const c=l.reduce((s,m)=>s+m.qtd*(m.custo||0),0),por={};l.forEach(m=>por[m.motivo]=(por[m.motivo]||0)+m.qtd);
@@ -3515,6 +3516,28 @@ function listaRecompra(){
   return db.clientes.map(c=>({c,...compraInfo(c)}))
     .filter(x=>x.ult&&diasDesde(x.ult)>=rcDias&&!dev.has(ckey(x.c.nome))&&(!rcOcultar||!x.c.recontato||diasDesde(x.c.recontato)>=15))
     .sort((a,b)=>b.total-a.total);
+}
+/* ---------- AVISO DE RECOMPRA (no Painel) ---------- */
+// ciclo do cliente = média de dias entre as compras dele (entre 30 e 120); quem comprou uma vez só usa 60
+function cicloCli(info){
+  const ds=[...new Set(info.vs.map(v=>v.data))].sort();
+  if(ds.length<2)return 60;
+  const gaps=ds.slice(1).map((d,i)=>diasDesde(ds[i])-diasDesde(d));
+  return Math.max(30,Math.min(120,Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length)));
+}
+function listaAviso(){
+  const dev=new Set(devedores().filter(d=>d.saldo>0.009).map(d=>ckey(d.nome)));
+  return db.clientes.map(c=>{const i=compraInfo(c);return {c,...i,ciclo:cicloCli(i)}})
+    .filter(x=>x.ult&&!dev.has(ckey(x.c.nome))&&diasDesde(x.ult)>=x.ciclo&&diasDesde(x.ult)<=365&&(!x.c.recontato||diasDesde(x.c.recontato)>=15))
+    .sort((a,b)=>diasDesde(b.ult)/b.ciclo-diasDesde(a.ult)/a.ciclo||b.total-a.total);
+}
+function avisoRecompraHtml(){
+  const l=listaAviso();if(!l.length)return '';
+  return `<div class="card" style="border-color:var(--gold)"><div class="row"><h2 style="margin:0">Hora de chamar (${l.length})</h2><button class="b s sm right" onclick="go('clientes')">Ver lista</button></div>
+  <p class="mut" style="margin:4px 0 8px;font-size:13px">Clientes que já passaram do tempo habitual entre uma compra e outra. Quem você chamou há menos de 15 dias não aparece.</p>
+  ${l.slice(0,5).map(x=>`<div class="row" style="flex-wrap:nowrap;align-items:center;border-top:1px solid var(--line);padding:8px 0"><div style="flex:1;min-width:0"><b>${esc(x.c.nome)}</b><br><span class="mut" style="font-size:12px">última compra há ${diasDesde(x.ult)} dias · costuma comprar a cada ~${x.ciclo}</span></div>
+   <button class="b wa sm" onclick="chamaRec(${x.c.id})">WhatsApp</button></div>`).join('')}
+  ${l.length>5?`<p class="mut" style="font-size:12px;margin:6px 0 0">+ ${l.length-5} na lista de Clientes.</p>`:''}</div>`;
 }
 function montaMsgRec(c,info,tpl){
   tpl=tpl||db.config.msgRec||MSG_REC_PADRAO;
