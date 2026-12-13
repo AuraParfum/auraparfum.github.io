@@ -2513,7 +2513,7 @@ button.big{width:100%;padding:14px;font-size:16px}
 const KEY='auraparfum_estoque_v1';
 const uid=()=>Date.now()*100+Math.floor(Math.random()*100); // ids únicos mesmo com 2 pessoas criando ao mesmo tempo
 let db=load();
-const TAB_OK=['painel','produtos','venda','encomendas','vendas','clientes','fiado','despesas','sugestoes','financas','dados'];
+const TAB_OK=['painel','produtos','venda','encomendas','vendas','clientes','fiado','despesas','sugestoes','historico','financas','dados'];
 let tab=TAB_OK.includes(location.hash.slice(1))?location.hash.slice(1):'painel';
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TAB_OK.includes(h)&&h!==tab&&typeof render==='function')go(h)});
 let cart=[];
@@ -2523,7 +2523,7 @@ function load(){
   return {produtos:[],vendas:[],movs:[],pagamentos:[],clientes:[],config:{pix:''},seq:1};
 }
 function norm(d){
-  d.pagamentos=d.pagamentos||[];d.encomendas=d.encomendas||[];
+  d.pagamentos=d.pagamentos||[];d.encomendas=d.encomendas||[];d.log=d.log||[];
   if(d.encomendas.some(e=>!e.itens)){
     const ck=n=>String(n||'').trim().toLowerCase(),out=[];
     d.encomendas.forEach(e=>{
@@ -2541,7 +2541,7 @@ d.clientes=d.clientes||[];d.config=d.config||{pix:''};d.movs=d.movs||[];d.seq=d.
     if(k(n)&&!d.clientes.some(c=>k(c.nome)===k(n)))d.clientes.push({id:uid(),nome:String(n).trim(),tel:'',obs:''})});
   return d;
 }
-function save(){localStorage.setItem(KEY,JSON.stringify(db));if(user){localStorage.setItem(KEY+'_p','1');dirty=true;push()}}
+function save(){registraLog();localStorage.setItem(KEY,JSON.stringify(db));if(user){localStorage.setItem(KEY+'_p','1');dirty=true;push()}}
 
 /* ---------- NUVEM (Supabase) ---------- */
 const SB_URL='https://jkwyrctpegznkqnzdrpf.supabase.co';
@@ -2557,13 +2557,13 @@ async function pull(init){
   if(error)throw error;
   if(!data){
     const {error:e2}=await sb.from('app_state').insert({user_id:dono,data:db,version:1});
-    if(e2)throw e2;ver=1;base=JSON.parse(JSON.stringify(db));dirty=false;return;
+    if(e2)throw e2;ver=1;base=JSON.parse(JSON.stringify(db));dirty=false;marcaLog();return;
   }
   const nuvem=data.data&&data.data.produtos?data.data:vazio();
   if(init&&localStorage.getItem(KEY+'_p')&&temDados(db)&&JSON.stringify(norm(JSON.parse(JSON.stringify(nuvem))))!==JSON.stringify(db)){
     baixa('json');toast('Havia alterações não enviadas neste aparelho: baixei uma cópia e usei os dados da nuvem');
   }
-  db=norm(nuvem);ver=data.version;base=JSON.parse(JSON.stringify(db));dirty=false;localStorage.removeItem(KEY+'_p');
+  db=norm(nuvem);ver=data.version;base=JSON.parse(JSON.stringify(db));dirty=false;marcaLog();localStorage.removeItem(KEY+'_p');
   localStorage.setItem(KEY,JSON.stringify(db));
 }
 async function push(){
@@ -2579,7 +2579,7 @@ async function push(){
     if(!data.length){ // outra pessoa salvou antes: junta o que ela fez com o que eu fiz e tenta de novo
       const {data:c,error:e3}=await sb.from('app_state').select('data,version').eq('user_id',dono).maybeSingle();
       if(e3||!c)throw e3||new Error('sem dados');
-      db=norm(mescla(base||c.data,db,c.data));ver=c.version;base=JSON.parse(JSON.stringify(c.data));
+      db=norm(mescla(base||c.data,db,c.data));ver=c.version;base=JSON.parse(JSON.stringify(c.data));marcaLog();
       localStorage.setItem(KEY,JSON.stringify(db));again=true;render();
     }else{
       ver=data[0].version;base=JSON.parse(snap);dirty=JSON.stringify(db)!==snap;again=dirty;if(!dirty)localStorage.removeItem(KEY+'_p');setSt('✓ Sincronizado');
@@ -2589,7 +2589,7 @@ async function push(){
 }
 function mescla(B,L,C){ // B = última versão sincronizada, L = minha, C = a da nuvem agora
   const out=JSON.parse(JSON.stringify(C)),J=JSON.stringify;
-  ['produtos','vendas','movs','pagamentos','clientes','encomendas'].forEach(k=>{
+  ['produtos','vendas','movs','pagamentos','clientes','encomendas','log'].forEach(k=>{
     const b=new Map((B[k]||[]).map(x=>[x.id,x])),l=new Map((L[k]||[]).map(x=>[x.id,x])),res=new Map((C[k]||[]).map(x=>[x.id,x]));
     l.forEach((x,id)=>{
       const bx=b.get(id);
@@ -2611,7 +2611,7 @@ function ouvir(){
   sb.channel('app_state_'+dono).on('postgres_changes',
     {event:'UPDATE',schema:'public',table:'app_state',filter:'user_id=eq.'+dono},p=>{
       if(dirty||pushing||!p.new||p.new.version<=ver)return;
-      db=norm(p.new.data);ver=p.new.version;base=JSON.parse(JSON.stringify(p.new.data));localStorage.setItem(KEY,JSON.stringify(db));
+      db=norm(p.new.data);ver=p.new.version;base=JSON.parse(JSON.stringify(p.new.data));marcaLog();localStorage.setItem(KEY,JSON.stringify(db));
       const a=document.activeElement;
       if(a&&/INPUT|SELECT/.test(a.tagName))pendingRender=true;else render();
       setSt('✓ Atualizado por outro aparelho');
@@ -2653,17 +2653,18 @@ encomendas:'<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>'
 clientes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3.2-6 6.5-6s6 2 6.5 6"/><path d="M16 5a3.5 3.5 0 0 1 0 6.5M18 14c2 .6 3.3 2.4 3.5 6"/>',
 despesas:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
 sugestoes:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+historico:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/>',
 financas:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
 fiado:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 dados:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'};
-const TABS_ALL=[['painel','Painel'],['produtos','Produtos'],['venda','Vender'],['encomendas','Encomendas'],['vendas','Vendas'],['clientes','Clientes'],['fiado','Fiado'],['despesas','Despesas'],['sugestoes','Sugestões'],['financas','Finanças'],['dados','Backup']];
+const TABS_ALL=[['painel','Painel'],['produtos','Produtos'],['venda','Vender'],['encomendas','Encomendas'],['vendas','Vendas'],['clientes','Clientes'],['fiado','Fiado'],['despesas','Despesas'],['sugestoes','Sugestões'],['historico','Histórico'],['financas','Finanças'],['dados','Backup']];
 const souDono=()=>!!user&&dono===user.id;   // Finanças só existe para a conta dona
 function render(){
   pendingRender=false;
   const TABS=TABS_ALL.filter(([k])=>k!=='financas'||souDono());
   if(!TABS.some(([k])=>k===tab))tab='painel';
   $('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg><span>${n}${k==='clientes'&&pre.length?` <b class="bdg">${pre.length}</b>`:''}${k==='sugestoes'&&sug.length?` <b class="bdg">${sug.length}</b>`:''}</span></button>`).join('');
-  $('#app').innerHTML=({painel,produtos,venda,encomendas,vendas,clientes,fiado,despesas,sugestoes,financas,dados})[tab]();
+  $('#app').innerHTML=({painel,produtos,venda,encomendas,vendas,clientes,fiado,despesas,sugestoes,historico,financas,dados})[tab]();
 }
 function go(t){tab=t;if(t==='clientes')carregaPre();if(t==='sugestoes')carregaSug();if(t==='financas')finLoaded=false;if(t==='despesas')despLoaded=false;render();if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t)}
 
@@ -3259,6 +3260,58 @@ async function carregaPre(){
     const n=(data||[]).length;pre=data||[];
     if(n!==(carregaPre.n||0)){carregaPre.n=n;if(!document.activeElement||!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))render()}
   }catch(e){}
+}
+/* ---------- HISTÓRICO (quem fez o quê) ---------- */
+// guarda uma foto dos dados após cada sincronização; a cada save() compara e anota o que mudou
+let logSnap=null;
+const LOG_COLS=['produtos','vendas','movs','pagamentos','clientes','encomendas'];
+const fotoLog=()=>{const o={};LOG_COLS.forEach(k=>o[k]=JSON.parse(JSON.stringify(db[k]||[])));return o};
+function marcaLog(){logSnap=fotoLog()}
+const quemFez=()=>user&&user.email?user.email.split('@')[0]:'?';
+function eventosLog(a,b){
+  const ev=[],mapa=l=>new Map((l||[]).map(x=>[x.id,x]));
+  const nomeP=id=>{const x=(b.produtos.find(p=>p.id===id)||a.produtos.find(p=>p.id===id));return x?x.nome:'(produto)'};
+  const dif=(k,add,rem,mod)=>{const A=mapa(a[k]),B=mapa(b[k]);
+    B.forEach((x,id)=>{if(!A.has(id))add&&ev.push(add(x));else if(mod&&JSON.stringify(x)!==JSON.stringify(A.get(id))){const r=mod(A.get(id),x);if(r)ev.push(r)}});
+    A.forEach((x,id)=>{if(!B.has(id)&&rem)ev.push(rem(x))})};
+  dif('vendas',v=>['venda',`Venda: ${v.cliente||'sem cliente'} · ${R(v.total)} · ${v.pagto}`],v=>['venda',`Venda estornada: ${v.cliente||'sem cliente'} · ${R(v.total)}`]);
+  dif('pagamentos',x=>['fiado',`Pagamento recebido: ${x.cliente} · ${R(x.valor)} (${x.forma})`],x=>['fiado',`Pagamento removido: ${x.cliente} · ${R(x.valor)}`]);
+  dif('produtos',x=>['produto',`Produto criado: ${x.nome}`],x=>['produto',`Produto excluído: ${x.nome}`],(o,x)=>{
+    const m=[];if(o.nome!==x.nome)m.push(`nome “${o.nome}” → “${x.nome}”`);if(o.preco!==x.preco)m.push(`preço ${R(o.preco)} → ${R(x.preco)}`);
+    if(o.custo!==x.custo)m.push(`custo ${R(o.custo)} → ${R(x.custo)}`);if(o.minimo!==x.minimo)m.push(`mínimo ${o.minimo} → ${x.minimo}`);
+    return m.length?['produto',`Produto ${x.nome}: ${m.join(', ')}`]:null});
+  const mv=(m,pre)=>m.tipo==='saida'?`${pre}Saída sem venda: ${m.qtd}× ${nomeP(m.pid)} (${m.motivo})`:m.tipo==='ajuste'?`${pre}Ajuste de conferência: ${nomeP(m.pid)} ${m.antes} → ${m.depois}`:`${pre}Entrada de estoque: ${m.qtd}× ${nomeP(m.pid)}`;
+  dif('movs',m=>['estoque',mv(m,'')],m=>['estoque',mv(m,'Desfeito: ')]);
+  dif('clientes',x=>['cliente',`Cliente cadastrado: ${x.nome}`],x=>['cliente',`Cliente excluído: ${x.nome}`]);
+  dif('encomendas',x=>['encomenda',`Encomenda: ${x.cliente}`],x=>['encomenda',`Encomenda excluída: ${x.cliente}`],(o,x)=>o.status!=='entregue'&&x.status==='entregue'?['encomenda',`Encomenda entregue: ${x.cliente}`]:null);
+  return ev;
+}
+function registraLog(){
+  if(!user||!logSnap)return;
+  const novo=fotoLog();let ev=[];
+  try{ev=eventosLog(logSnap,novo)}catch(e){}
+  logSnap=novo;if(!ev.length)return;
+  const t=new Date().toISOString(),u=quemFez();
+  if(ev.length>30)ev=[['lote',`Alterações em lote (${ev.length} itens)`]];
+  db.log=[...(db.log||[]),...ev.map(([k,d],i)=>({id:uid()+i,t,u,k,d}))].slice(-600);
+}
+let histQ='',histU='';
+function historico(){
+  const us=[...new Set((db.log||[]).map(x=>x.u))];
+  return `<div class="card"><h2 style="margin:0 0 4px">Histórico</h2>
+   <p class="mut" style="margin:0 0 10px;font-size:13px">Quem fez o quê no app: vendas, pagamentos, produtos, estoque, clientes e encomendas. Começa a valer a partir de agora e guarda os últimos ${db.log&&db.log.length>=600?'600':'registros'}.</p>
+   ${us.length>1?`<div class="chips"><button class="${histU?'':'on'}" onclick="histU='';render()">Todos</button>${us.map(u=>`<button class="${histU===u?'on':''}" onclick="histU='${esc(u)}';render()">${esc(u)}</button>`).join('')}</div>`:''}
+   <input type="search" placeholder="Buscar no histórico…" value="${esc(histQ)}" oninput="histQ=this.value;document.getElementById('hist_l').innerHTML=histLista()" style="margin-bottom:10px">
+   <div id="hist_l">${histLista()}</div></div>`;
+}
+function histLista(){
+  const l=[...(db.log||[])].sort((a,b)=>b.t.localeCompare(a.t)),q=bq(histQ);
+  const f=l.filter(x=>(!histU||x.u===histU)&&(!q||bq(x.d).includes(q))).slice(0,200);
+  if(!f.length)return '<p class="mut">Nenhum registro ainda. As próximas alterações aparecem aqui.</p>';
+  let ult='';
+  return f.map(x=>{const dt=new Date(x.t),dia=dt.toLocaleDateString('pt-BR'),h=dt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    const cab=dia!==ult?`<div class="mut" style="font-size:12px;font-weight:600;margin:12px 0 2px;text-transform:uppercase;letter-spacing:.5px">${dia===new Date().toLocaleDateString('pt-BR')?'Hoje':dia}</div>`:'';ult=dia;
+    return cab+`<div style="padding:7px 0;border-top:1px solid var(--line)"><span class="mut" style="font-size:12px">${h} · <b>${esc(x.u)}</b></span><br>${esc(x.d)}</div>`}).join('');
 }
 /* ---------- SUGESTÕES DE PERFUME (vindas do catálogo) ---------- */
 let sug=[];
