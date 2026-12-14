@@ -41,6 +41,28 @@ input[type=search]{width:100%;padding:12px 14px;border:1px solid var(--line);bor
 .rec .hp{position:absolute;left:-9999px;opacity:0}
 .rec .send{background:linear-gradient(180deg,#c9a24d,#a67f2e);color:#fff;border:0;font-weight:600;font-size:15px;font-family:inherit;padding:11px;border-radius:10px;cursor:pointer}
 .rec .ok{color:#2f7d4f;margin:0}.rec .er{color:#b3261e;font-size:13px;margin:0}
+.stars{display:inline-block;font-size:16px;letter-spacing:2px;line-height:1;background:linear-gradient(90deg,#c9a24d var(--p,0%),#ddd3c0 var(--p,0%));-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.rt{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:2px 0;font:inherit;font-size:13px;color:var(--mut);cursor:pointer;align-self:flex-start}
+.rt:hover{color:var(--gold-d)}.rt b{color:var(--ink)}
+.avres{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,#fffdf8,#f7efdc);border:1px solid var(--gold-l);border-radius:14px;padding:12px 16px;margin-bottom:14px}
+.avres .big{font:700 34px/1 var(--serif);color:var(--gold-d)}.avres .tx{flex:1;min-width:140px;font-size:14px}.avres .tx small{display:block;color:var(--mut)}
+.avres button{background:#fff;border:1px solid var(--gold);color:var(--gold-d);font-weight:600;padding:9px 14px;border-radius:10px;cursor:pointer;font-family:inherit;font-size:14px}
+.ov{position:fixed;inset:0;z-index:50;background:rgba(31,26,23,.55);display:flex;align-items:flex-end;justify-content:center;padding:0}
+.pn{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 18px 26px;position:relative}
+@media(min-width:640px){.ov{align-items:center;padding:20px}.pn{border-radius:20px;max-height:88vh}}
+.pn h3{font:700 26px/1.1 var(--serif);margin:0 28px 4px 0}.pn .x{position:absolute;right:12px;top:10px;background:none;border:0;font-size:28px;line-height:1;cursor:pointer;color:var(--mut)}
+.dist{display:grid;gap:4px;margin:10px 0 4px;font-size:12px;color:var(--mut)}.dist div{display:flex;align-items:center;gap:8px}.dist .bar{flex:1;height:7px;background:#e8dfcd;border-radius:4px;overflow:hidden}.dist .bar i{display:block;height:100%;background:#c9a24d;border-radius:4px}.dist span:first-child{width:26px}.dist span:last-child{width:24px;text-align:right}
+.av{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-top:10px}
+.av .tp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.av .who{font-weight:600}.av .dt{color:var(--mut);font-size:12px;margin-left:auto}
+.av p{margin:6px 0 0;font:italic 500 17px/1.3 var(--serif);color:#3f352e}.av .pt{font-size:12px;color:var(--gold-d);font-weight:600;margin-top:4px}
+.av .rs{margin-top:9px;background:#f7efdc;border-left:3px solid var(--gold);border-radius:0 10px 10px 0;padding:8px 11px;font-size:14px}.av .rs b{display:block;font-size:12px;color:var(--gold-d);margin-bottom:2px}
+.fav{display:grid;gap:10px;margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
+.fav input,.fav select,.fav textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit;background:#fff}
+.fav textarea{min-height:92px;resize:vertical}.fav label{font-size:13px;font-weight:600;color:var(--gold-d);display:block;margin-bottom:4px}
+.pick{display:flex;gap:4px;align-items:center}.pick button{background:none;border:0;font-size:36px;line-height:1;cursor:pointer;color:#ddd3c0;padding:0 2px;transition:.12s}.pick button.on{color:#c9a24d}.pick button:active{transform:scale(1.15)}
+.pick small{margin-left:8px;color:var(--mut);font-size:13px}
+.fav .hp{position:absolute;left:-9999px;opacity:0}.fav .send{background:linear-gradient(180deg,#c9a24d,#a67f2e);color:#fff;border:0;font-weight:600;font-size:16px;font-family:inherit;padding:13px;border-radius:12px;cursor:pointer}.fav .send:disabled{opacity:.6}
+.fav .er{color:#b3261e;font-size:13px;margin:0}.fav .ok{color:#2f7d4f;text-align:center;margin:6px 0;font-size:16px}
 .msg{text-align:center;color:var(--mut);padding:40px 10px}
 footer{text-align:center;color:var(--mut);font-size:12px;padding:20px}
 </style>
@@ -75,7 +97,7 @@ function lista(){
     const notas=sec('Topo',p.topo)+sec('Coração',p.coracao)+sec('Fundo',p.fundo);
     const link=pedir(p);
     return `<div class="card"><div class="ph">${p.foto?`<img src="${esc(p.foto)}" loading="lazy" alt="${esc(p.nome)}">`:ICO}</div>
-      <h3>${esc(p.nome)}</h3><div class="sub">${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''}</div>
+      <h3>${esc(p.nome)}</h3><div class="sub">${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''}</div>${ratingCard(p)}
       ${GEN.some(g=>g[0]===p.genero)?`<span class="tag g-${p.genero}">${GEN.find(g=>g[0]===p.genero)[1]}</span>`:''}
       ${p.frase?`<div class="frase">${esc(p.frase)}</div>`:''}
       ${notas?`<div class="notas">${notas}</div>`:''}
@@ -87,6 +109,7 @@ function tela(){
   $('#sub').textContent=C.titulo;
   document.title=C.titulo+' · Catálogo';
   $('#app').innerHTML=`<div class="rec" id="rec"><button class="go" onclick="abreRec()">💡 Não achou o seu? Recomende um perfume</button></div>
+    <div id="avres">${resumoAv()}</div>
     <div class="bar">${[['','Todos'],...GEN].map(([k,n])=>`<button class="chip ${gen===k?'on':''}" onclick="gen='${k}';tela()">${n}</button>`).join('')}</div>
     <input type="search" id="q" placeholder="Buscar perfume…" value="${esc(q)}" autocomplete="off" oninput="q=bq(this.value);$('#lst').innerHTML=lista()">
     <div id="lst">${lista()}</div>`;
@@ -98,6 +121,70 @@ document.addEventListener('error',e=>{
   const u=i.getAttribute('src').split('?')[0];
   setTimeout(()=>{i.src=u+'?r='+(n+1)},1200*(n+1));
 },true);
+/* ---------- AVALIAÇÕES ---------- */
+let AV=[];
+const MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const stat=pid=>{const l=AV.filter(a=>!pid||a.pid===pid);const n=l.length;return {n,m:n?l.reduce((s,a)=>s+a.estrelas,0)/n:0,l}};
+const estr=m=>`<span class="stars" style="--p:${Math.max(0,Math.min(100,m/5*100))}%" aria-hidden="true">★★★★★</span>`;
+const nota=m=>m.toFixed(1).replace('.',',');
+function resumoAv(){
+  const t=stat(0);
+  return t.n?`<div class="avres"><span class="big">${nota(t.m)}</span><div class="tx">${estr(t.m)}<small>${t.n} ${t.n>1?'avaliações':'avaliação'} de clientes</small></div><button onclick="abreAv(0)">Ver avaliações</button></div>`
+   :`<div class="avres"><span class="big">★</span><div class="tx"><b>Já usou um perfume Aura?</b><small>Conte para a gente o que achou.</small></div><button onclick="abreAv(0,true)">Avaliar</button></div>`;
+}
+function ratingCard(p){
+  const t=stat(p.id);
+  return t.n?`<button class="rt" onclick="abreAv(${p.id})" aria-label="Ver avaliações de ${esc(p.nome)}">${estr(t.m)} <b>${nota(t.m)}</b> (${t.n})</button>`
+    :`<button class="rt" onclick="abreAv(${p.id},true)">☆ Seja o primeiro a avaliar</button>`;
+}
+function fechaAv(){const o=$('#ov');if(o)o.remove();document.body.style.overflow='';document.removeEventListener('keydown',escAv)}
+const escAv=e=>{if(e.key==='Escape')fechaAv()};
+function abreAv(pid,form){
+  fechaAv();
+  const prod=C.produtos.find(p=>p.id===pid),t=stat(pid),dist=[5,4,3,2,1].map(n=>[n,t.l.filter(a=>a.estrelas===n).length]);
+  const o=document.createElement('div');o.id='ov';o.className='ov';o.onclick=e=>{if(e.target===o)fechaAv()};
+  o.innerHTML=`<div class="pn" role="dialog" aria-modal="true" aria-label="Avaliações"><button class="x" onclick="fechaAv()" aria-label="Fechar">×</button>
+   <h3>${prod?esc(prod.nome):'Avaliações dos clientes'}</h3>
+   ${t.n?`<div style="display:flex;align-items:center;gap:10px"><span style="font:700 38px/1 var(--serif);color:var(--gold-d)">${nota(t.m)}</span><div>${estr(t.m)}<div class="sub">${t.n} ${t.n>1?'avaliações':'avaliação'}</div></div></div>
+     <div class="dist">${dist.map(([n,c])=>`<div><span>${n} ★</span><span class="bar"><i style="width:${t.n?c/t.n*100:0}%"></i></span><span>${c}</span></div>`).join('')}</div>`:'<p class="sub">Ainda não há avaliações'+(prod?' deste perfume':'')+'. Seja o primeiro!</p>'}
+   <div id="avl">${t.l.map(a=>{const d=new Date(a.data),pr=!pid&&a.pid?C.produtos.find(p=>p.id===a.pid):null;
+     return `<div class="av"><div class="tp"><span class="who">${esc(a.nome)}</span>${estr(a.estrelas)}<span class="dt">${MESES[d.getMonth()]}/${d.getFullYear()}</span></div>
+      ${a.comentario?`<p>“${esc(a.comentario)}”</p>`:''}${pr?`<div class="pt">${esc(pr.nome)}</div>`:''}
+      ${a.resposta?`<div class="rs"><b>Resposta da Aura Parfum</b>${esc(a.resposta)}</div>`:''}</div>`}).join('')}</div>
+   <div id="avf">${form?formAv(pid):`<button class="send" style="width:100%;margin-top:14px;background:linear-gradient(180deg,#c9a24d,#a67f2e);color:#fff;border:0;font-weight:600;font-size:16px;font-family:inherit;padding:13px;border-radius:12px;cursor:pointer" onclick="$('#avf').innerHTML=formAv(${pid});$('#av_n').focus()">Escrever uma avaliação</button>`}</div></div>`;
+  document.body.appendChild(o);document.body.style.overflow='hidden';document.addEventListener('keydown',escAv);
+}
+const ROT=['','Ruim','Regular','Bom','Muito bom','Excelente'];
+let avSel=0;
+function formAv(pid){
+  avSel=0;
+  return `<form class="fav" onsubmit="enviaAv(event)">
+   ${pid?`<input type="hidden" id="av_p" value="${pid}">`:`<div><label for="av_p">Sobre qual perfume?</label><select id="av_p"><option value="0">Atendimento / loja em geral</option>${[...C.produtos].sort((a,b)=>a.nome.localeCompare(b.nome)).map(p=>`<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select></div>`}
+   <div><label>Sua nota</label><div class="pick" role="radiogroup" aria-label="Nota de 1 a 5 estrelas">${[1,2,3,4,5].map(n=>`<button type="button" role="radio" aria-checked="false" aria-label="${n} estrela${n>1?'s':''}" onclick="escolheEstrela(${n})">★</button>`).join('')}<small id="av_t"></small></div></div>
+   <div><label for="av_n">Seu nome</label><input id="av_n" maxlength="60" placeholder="Como quer ser identificado(a)" required autocomplete="given-name"></div>
+   <div><label for="av_c">Seu comentário <span style="font-weight:400;color:var(--mut)">(opcional)</span></label><textarea id="av_c" maxlength="600" placeholder="O que achou do perfume? Fixação, cheiro, embalagem…"></textarea></div>
+   <input class="hp" type="text" id="av_s" tabindex="-1" autocomplete="off" aria-hidden="true">
+   <p class="sub" style="margin:0;font-size:12px">Sua avaliação será publicada depois da nossa aprovação. Aparece só seu primeiro nome e a inicial do sobrenome. <a href="../privacidade/" target="_blank" rel="noopener">Privacidade</a></p>
+   <p class="er" id="av_e"></p><button class="send">Enviar avaliação</button></form>`;
+}
+function escolheEstrela(n){
+  avSel=n;document.querySelectorAll('.pick button').forEach((b,i)=>{b.classList.toggle('on',i<n);b.setAttribute('aria-checked',i===n-1)});$('#av_t').textContent=ROT[n];
+}
+async function enviaAv(e){
+  e.preventDefault();const b=e.target.querySelector('.send'),er=$('#av_e');er.textContent='';
+  if(!avSel){er.textContent='Toque nas estrelas para dar a sua nota.';return}
+  b.disabled=true;const pid=+$('#av_p').value||null,pr=C.produtos.find(p=>p.id===pid);
+  try{
+    const r=await fetch(SB+'/rest/v1/rpc/enviar_avaliacao',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},
+      body:JSON.stringify({p_produto:pid,p_produto_nome:pr?pr.nome:'',p_nome:$('#av_n').value,p_estrelas:avSel,p_comentario:$('#av_c').value,p_site:$('#av_s').value})});
+    const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.erro||'Não consegui enviar. Tente de novo.');
+    $('#avf').innerHTML='<p class="ok">Obrigada pela sua avaliação! 💛<br><span class="sub" style="font-size:14px">Ela aparece aqui assim que for aprovada.</span></p>';
+  }catch(err){b.disabled=false;er.textContent=err.message||'Não consegui enviar. Tente de novo.'}
+}
+function carregaAv(){
+  fetch(SB+'/rest/v1/rpc/avaliacoes_publicas',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:'{}'})
+   .then(r=>r.ok?r.json():[]).then(d=>{AV=Array.isArray(d)?d:[];if(C){const a=$('#avres'),l=$('#lst');if(a)a.innerHTML=resumoAv();if(l)l.innerHTML=lista()}}).catch(()=>{});
+}
 function abreRec(){
   $('#rec').innerHTML=`<b>Qual perfume você gostaria de ver aqui?</b>
   <form onsubmit="enviaRec(event)"><input type="text" id="r_p" maxlength="150" placeholder="Nome do perfume (ex.: Sauvage Elixir)" required>
@@ -122,7 +209,7 @@ fetch(SB+'/rest/v1/rpc/catalogo_publico',{method:'POST',headers:{apikey:KEY,'Con
   .then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})
   .then(d=>{
     if(!d||!d.ativo){$('#app').innerHTML='<p class="msg">O catálogo não está disponível no momento.</p>';return}
-    C=d;tela();
+    C=d;tela();carregaAv();
   }).catch(()=>{$('#app').innerHTML='<p class="msg">Não consegui carregar o catálogo. Tente de novo em instantes.</p>'});
 </script>
 </body>
