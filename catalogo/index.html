@@ -28,12 +28,15 @@ input[type=search]{width:100%;padding:12px 14px;border:1px solid var(--line);bor
 .tag{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600;background:#eee;align-self:flex-start}
 .card.gm-masculino{background:linear-gradient(180deg,#f3f7fd,#fff 45%);border-color:#cfdcf0;box-shadow:inset 0 3px 0 #7fa3d6}
 .card.gm-feminino{background:linear-gradient(180deg,#fef3f7,#fff 45%);border-color:#f3cfdd;box-shadow:inset 0 3px 0 #e58fb1}
+.card.gm-unissex{background:linear-gradient(180deg,#f1f8f3,#fff 45%);border-color:#cde5d5;box-shadow:inset 0 3px 0 #7fbf96}
+.card.gm-unissex .ph{background:radial-gradient(circle at 50% 40%,#fff,#d9efe0)}.card.gm-unissex .ph img{background:transparent}.card.gm-unissex .pr{color:#2f7d4f}
+.chip.g-u.on{background:#2f7d4f;border-color:#2f7d4f}.chip.g-u:not(.on){background:#eff8f2;border-color:#cde5d5;color:#2f7d4f}
 .card.gm-masculino .ph{background:radial-gradient(circle at 50% 40%,#fff,#dde8f7)}.card.gm-feminino .ph{background:radial-gradient(circle at 50% 40%,#fff,#fadce8)}
 .card.gm-masculino .ph img,.card.gm-feminino .ph img{background:transparent}
 .card.gm-masculino .pr{color:#27528a}.card.gm-feminino .pr{color:#a3336a}
 .chip.g-m.on{background:#27528a;border-color:#27528a}.chip.g-f.on{background:#c24b82;border-color:#c24b82}
 .chip.g-m:not(.on){background:#eef3fb;border-color:#cfdcf0;color:#27528a}.chip.g-f:not(.on){background:#fdf0f5;border-color:#f3cfdd;color:#a3336a}
-.g-masculino{background:#e5edf8;color:#27528a}.g-feminino{background:#fbe6ef;color:#a3336a}.g-unissex{background:#ece6f6;color:#5b3f99}
+.g-masculino{background:#e5edf8;color:#27528a}.g-feminino{background:#fbe6ef;color:#a3336a}.g-unissex{background:#dff1e6;color:#2f7d4f}
 .pr{font-size:20px;font-weight:700;color:var(--gold-d)}
 .notas{font-size:13px;color:#4a4039;border-top:1px solid var(--line);padding-top:6px}
 .notas b{color:var(--gold-d);font-weight:600}
@@ -140,7 +143,7 @@ function tela(){
   $('#app').innerHTML=`<div class="rec" id="rec"><button class="go" onclick="abreRec()">💡 Não achou o seu? Recomende um perfume</button></div>
     <div id="avres">${resumoAv()}</div>
     <div id="mom">${momentos()}</div>
-    <div class="bar">${[['','Todos'],...GEN].map(([k,n])=>`<button class="chip ${k==='masculino'?'g-m':k==='feminino'?'g-f':''} ${gen===k?'on':''}" onclick="gen='${k}';tela()">${n}</button>`).join('')}</div>
+    <div class="bar">${[['','Todos'],...GEN].map(([k,n])=>`<button class="chip ${k==='masculino'?'g-m':k==='feminino'?'g-f':k==='unissex'?'g-u':''} ${gen===k?'on':''}" onclick="gen='${k}';tela()">${n}</button>`).join('')}</div>
     <input type="search" id="q" placeholder="Buscar perfume…" value="${esc(q)}" autocomplete="off" oninput="q=bq(this.value);$('#lst').innerHTML=lista()">
     <div id="lst">${lista()}</div>`;
 }
