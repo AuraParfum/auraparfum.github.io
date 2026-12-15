@@ -197,7 +197,7 @@ function formAv(pid){
    <div><label for="av_n">Seu nome</label><input id="av_n" maxlength="60" placeholder="Como quer ser identificado(a)" required autocomplete="given-name"></div>
    <div><label for="av_c">Seu comentário <span style="font-weight:400;color:var(--mut)">(opcional)</span></label><textarea id="av_c" maxlength="600" placeholder="O que achou do perfume? Fixação, cheiro, embalagem…"></textarea></div>
    <input class="hp" type="text" id="av_s" tabindex="-1" autocomplete="off" aria-hidden="true">
-   <p class="sub" style="margin:0;font-size:12px">Sua avaliação será publicada depois da nossa aprovação. Aparece só seu primeiro nome e a inicial do sobrenome. <a href="../privacidade/" target="_blank" rel="noopener">Privacidade</a></p>
+   <p class="sub" style="margin:0;font-size:12px">Aparece só seu primeiro nome e a inicial do sobrenome. <a href="../privacidade/" target="_blank" rel="noopener">Privacidade</a></p>
    <p class="er" id="av_e"></p><button class="send">Enviar avaliação</button></form>`;
 }
 function escolheEstrela(n){
@@ -211,7 +211,7 @@ async function enviaAv(e){
     const r=await fetch(SB+'/rest/v1/rpc/enviar_avaliacao',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},
       body:JSON.stringify({p_produto:pid,p_produto_nome:pr?pr.nome:'',p_nome:$('#av_n').value,p_estrelas:avSel,p_comentario:$('#av_c').value,p_site:$('#av_s').value})});
     const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.erro||'Não consegui enviar. Tente de novo.');
-    $('#avf').innerHTML='<p class="ok">Obrigada pela sua avaliação! 💛<br><span class="sub" style="font-size:14px">Ela aparece aqui assim que for aprovada.</span></p>';
+    $('#avf').innerHTML='<p class="ok">Obrigada pela sua avaliação! 💛</p>';
   }catch(err){b.disabled=false;er.textContent=err.message||'Não consegui enviar. Tente de novo.'}
 }
 function carregaAv(){
