@@ -2821,6 +2821,8 @@ function produtos(){
     <div><label>Notas de coração</label><input id="f_cora" placeholder="ex.: lavanda, jasmim" value="${esc(p?.coracao)}"></div>
     <div><label>Notas de fundo</label><input id="f_fundo" placeholder="ex.: âmbar, baunilha" value="${esc(p?.fundo)}"></div>
     <div><label>Frase de venda</label><input id="f_frase" maxlength="120" placeholder="ex.: Fresco e marcante para o dia a dia" value="${esc(p?.frase)}"></div>
+    <div style="grid-column:1/-1"><label>Momentos ideais <span class="mut" style="font-weight:400">(filtro “Para qual momento?” do catálogo)</span></label><div class="chips" id="f_oc">${OCASIOES.map(([k,n,i])=>`<button type="button" class="${(p?.ocasioes||[]).includes(k)?'on':''}" data-k="${k}" onclick="this.classList.toggle('on')">${i} ${n}</button>`).join('')}</div></div>
+    <div style="grid-column:1/-1"><label>Estilo / sensação</label><div class="chips" id="f_es">${ESTILOS.map(([k,n])=>`<button type="button" class="${(p?.estilos||[]).includes(k)?'on':''}" data-k="${k}" onclick="this.classList.toggle('on')">${n}</button>`).join('')}</div></div>
     <div style="grid-column:1/-1"><label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="f_pub" style="width:auto;margin:0" ${p?.publico===false?'':'checked'}> Mostrar no catálogo online</label></div>
     <div class="row"><button class="b">${p?'Salvar':'Adicionar'}</button>${p?'<button type="button" class="b s" onclick="cancelaProd()">Cancelar</button>':''}</div>
   </div></form></details>
@@ -2864,11 +2866,14 @@ function cardCatalogo(){
 }
 let catOpen=false;
 async function copiaCat(){try{await navigator.clipboard.writeText(catUrl());toast('Link copiado ✓')}catch(e){prompt('Copie o link:',catUrl())}}
+const OCASIOES=[['dia','Dia a dia','☀️'],['trabalho','Trabalho','💼'],['noite','Noite','🌙'],['encontro','Encontro','💕'],['presente','Presente','🎁'],['viagem','Viagem','✈️']];
+const ESTILOS=[['doce','Doce'],['fresco','Fresco'],['amadeirado','Amadeirado'],['floral','Floral'],['marcante','Marcante']];
 async function salvaProd(e){
   e.preventDefault();
   const d={nome:$('#f_nome').value.trim(),marca:$('#f_marca').value.trim(),genero:$('#f_gen').value,ml:$('#f_ml').value.trim(),
     custo:num($('#f_custo').value),preco:num($('#f_preco').value),minimo:Math.round(num($('#f_min').value)),
-    topo:$('#f_topo').value.trim(),coracao:$('#f_cora').value.trim(),fundo:$('#f_fundo').value.trim(),frase:$('#f_frase').value.trim(),publico:$('#f_pub').checked};
+    topo:$('#f_topo').value.trim(),coracao:$('#f_cora').value.trim(),fundo:$('#f_fundo').value.trim(),frase:$('#f_frase').value.trim(),publico:$('#f_pub').checked,
+    ocasioes:[...document.querySelectorAll('#f_oc .on')].map(b=>b.dataset.k),estilos:[...document.querySelectorAll('#f_es .on')].map(b=>b.dataset.k)};
   let antigo='';
   const ex=editId?prod(editId):null;
   if(pend){

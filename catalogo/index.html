@@ -41,6 +41,12 @@ input[type=search]{width:100%;padding:12px 14px;border:1px solid var(--line);bor
 .rec .hp{position:absolute;left:-9999px;opacity:0}
 .rec .send{background:linear-gradient(180deg,#c9a24d,#a67f2e);color:#fff;border:0;font-weight:600;font-size:15px;font-family:inherit;padding:11px;border-radius:10px;cursor:pointer}
 .rec .ok{color:#2f7d4f;margin:0}.rec .er{color:#b3261e;font-size:13px;margin:0}
+.mom{margin:2px 0 12px}.mom h4{font:700 20px/1 var(--serif);margin:0 0 8px;color:var(--ink)}.mom .row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.mom .row::-webkit-scrollbar{display:none}
+.oc{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:78px;padding:10px 8px;background:#fff;border:1px solid var(--line);border-radius:14px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
+.oc i{font-style:normal;font-size:22px}.oc.on{background:linear-gradient(180deg,#c9a24d,#a67f2e);color:#fff;border-color:var(--gold-d)}
+.es{flex:0 0 auto;padding:6px 13px;background:none;border:1px dashed var(--gold);border-radius:999px;font:inherit;font-size:13px;color:var(--gold-d);cursor:pointer}.es.on{background:var(--gold-d);color:#fff;border-style:solid}
+.mom .lim{background:none;border:0;color:var(--gold-d);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;padding:6px 0}
+.mt{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0}.mt span{font-size:12px;background:#f3ead4;color:var(--gold-d);border-radius:999px;padding:2px 9px}
 .stars{display:inline-block;font-size:16px;letter-spacing:2px;line-height:1;background:linear-gradient(90deg,#c9a24d var(--p,0%),#ddd3c0 var(--p,0%));-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
 .rt{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:2px 0;font:inherit;font-size:13px;color:var(--mut);cursor:pointer;align-self:flex-start}
 .rt:hover{color:var(--gold-d)}.rt b{color:var(--ink)}
@@ -81,7 +87,18 @@ const R=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const bq=t=>String(t||'').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const GEN=[['masculino','Masculino'],['feminino','Feminino'],['unissex','Unissex']];
 const ICO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v3H9z"/><path d="M8 6h8l1 4v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9z"/></svg>';
-let C=null,gen='',q='';
+let C=null,gen='',q='',mom='',est='';
+const OCS=[['dia','Dia a dia','☀️'],['trabalho','Trabalho','💼'],['noite','Noite','🌙'],['encontro','Encontro','💕'],['presente','Presente','🎁'],['viagem','Viagem','✈️']];
+const ESTS=[['doce','Doce'],['fresco','Fresco'],['amadeirado','Amadeirado'],['floral','Floral'],['marcante','Marcante']];
+function momentos(){
+  const tem=(k,f)=>C.produtos.some(p=>(p[f]||[]).includes(k));
+  const ocs=OCS.filter(([k])=>tem(k,'ocasioes')),ess=ESTS.filter(([k])=>tem(k,'estilos'));
+  if(!ocs.length&&!ess.length)return '';
+  return `<div class="mom"><h4>Para qual momento?</h4><div class="row" role="group" aria-label="Momento">${ocs.map(([k,n,i])=>`<button class="oc ${mom===k?'on':''}" aria-pressed="${mom===k}" onclick="mom=mom==='${k}'?'':'${k}';momUp()"><i>${i}</i>${n}</button>`).join('')}</div>
+   ${ess.length?`<div class="row" style="margin-top:8px" role="group" aria-label="Estilo">${ess.map(([k,n])=>`<button class="es ${est===k?'on':''}" aria-pressed="${est===k}" onclick="est=est==='${k}'?'':'${k}';momUp()">${n}</button>`).join('')}</div>`:''}
+   ${mom||est?'<button class="lim" onclick="mom=\'\';est=\'\';momUp()">Limpar filtros</button>':''}</div>`;
+}
+function momUp(){const m=$('#mom');if(m)m.innerHTML=momentos();$('#lst').innerHTML=lista()}
 function fone(t){let d=String(t||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.length===10||d.length===11)d='55'+d;return d.length>=12&&d.length<=13?d:''}
 function pedir(p){
   const nome=p.nome+(p.ml?' '+p.ml+'ml':'');
@@ -90,7 +107,7 @@ function pedir(p){
   return f?`https://wa.me/${f}?text=${encodeURIComponent(txt)}`:'';
 }
 function lista(){
-  const l=C.produtos.filter(p=>(!gen||p.genero===gen)&&(!q||bq(p.nome+' '+p.marca).includes(q)));
+  const l=C.produtos.filter(p=>(!gen||p.genero===gen)&&(!mom||(p.ocasioes||[]).includes(mom))&&(!est||(p.estilos||[]).includes(est))&&(!q||bq(p.nome+' '+p.marca).includes(q)));
   if(!l.length)return '<p class="msg">Nenhum perfume encontrado.</p>';
   return '<div class="grid">'+l.map(p=>{
     const sec=(t,v)=>v?`<div class="nlbl">${t}</div>${notasImgs(v,'notas/')}`:'';
@@ -99,6 +116,7 @@ function lista(){
     return `<div class="card"><div class="ph">${p.foto?`<img src="${esc(p.foto)}" loading="lazy" alt="${esc(p.nome)}">`:ICO}</div>
       <h3>${esc(p.nome)}</h3><div class="sub">${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''}</div>${ratingCard(p)}
       ${GEN.some(g=>g[0]===p.genero)?`<span class="tag g-${p.genero}">${GEN.find(g=>g[0]===p.genero)[1]}</span>`:''}
+      ${(p.ocasioes||[]).length?`<div class="mt">${OCS.filter(([k])=>p.ocasioes.includes(k)).map(([k,n,i])=>`<span>${i} ${n}</span>`).join('')}</div>`:''}
       ${p.frase?`<div class="frase">${esc(p.frase)}</div>`:''}
       ${notas?`<div class="notas">${notas}</div>`:''}
       <div class="pr">${R(p.preco)}</div>
@@ -110,6 +128,7 @@ function tela(){
   document.title=C.titulo+' · Catálogo';
   $('#app').innerHTML=`<div class="rec" id="rec"><button class="go" onclick="abreRec()">💡 Não achou o seu? Recomende um perfume</button></div>
     <div id="avres">${resumoAv()}</div>
+    <div id="mom">${momentos()}</div>
     <div class="bar">${[['','Todos'],...GEN].map(([k,n])=>`<button class="chip ${gen===k?'on':''}" onclick="gen='${k}';tela()">${n}</button>`).join('')}</div>
     <input type="search" id="q" placeholder="Buscar perfume…" value="${esc(q)}" autocomplete="off" oninput="q=bq(this.value);$('#lst').innerHTML=lista()">
     <div id="lst">${lista()}</div>`;
