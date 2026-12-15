@@ -26,6 +26,13 @@ input[type=search]{width:100%;padding:12px 14px;border:1px solid var(--line);bor
 .card h3{font:600 22px/1.1 var(--serif);margin:4px 0 0}
 .sub{color:var(--mut);font-size:13px}
 .tag{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600;background:#eee;align-self:flex-start}
+.card.gm-masculino{background:linear-gradient(180deg,#f3f7fd,#fff 45%);border-color:#cfdcf0;box-shadow:inset 0 3px 0 #7fa3d6}
+.card.gm-feminino{background:linear-gradient(180deg,#fef3f7,#fff 45%);border-color:#f3cfdd;box-shadow:inset 0 3px 0 #e58fb1}
+.card.gm-masculino .ph{background:radial-gradient(circle at 50% 40%,#fff,#dde8f7)}.card.gm-feminino .ph{background:radial-gradient(circle at 50% 40%,#fff,#fadce8)}
+.card.gm-masculino .ph img,.card.gm-feminino .ph img{background:transparent}
+.card.gm-masculino .pr{color:#27528a}.card.gm-feminino .pr{color:#a3336a}
+.chip.g-m.on{background:#27528a;border-color:#27528a}.chip.g-f.on{background:#c24b82;border-color:#c24b82}
+.chip.g-m:not(.on){background:#eef3fb;border-color:#cfdcf0;color:#27528a}.chip.g-f:not(.on){background:#fdf0f5;border-color:#f3cfdd;color:#a3336a}
 .g-masculino{background:#e5edf8;color:#27528a}.g-feminino{background:#fbe6ef;color:#a3336a}.g-unissex{background:#ece6f6;color:#5b3f99}
 .pr{font-size:20px;font-weight:700;color:var(--gold-d)}
 .notas{font-size:13px;color:#4a4039;border-top:1px solid var(--line);padding-top:6px}
@@ -117,7 +124,7 @@ function lista(){
     const sec=(t,v)=>v?`<div class="nlbl">${t}</div>${notasImgs(v,'notas/')}`:'';
     const notas=sec('Topo',p.topo)+sec('Coração',p.coracao)+sec('Fundo',p.fundo);
     const link=pedir(p);
-    return `<div class="card"><div class="ph">${p.foto?`<img src="${esc(p.foto)}" loading="lazy" alt="${esc(p.nome)}">`:ICO}</div>
+    return `<div class="card gm-${p.genero}"><div class="ph">${p.foto?`<img src="${esc(p.foto)}" loading="lazy" alt="${esc(p.nome)}">`:ICO}</div>
       <h3>${esc(p.nome)}</h3><div class="sub">${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''}</div>${ratingCard(p)}
       ${GEN.some(g=>g[0]===p.genero)?`<span class="tag g-${p.genero}">${GEN.find(g=>g[0]===p.genero)[1]}</span>`:''}
       ${(p.ocasioes||[]).length?`<div class="mt">${OCS.filter(([k])=>p.ocasioes.includes(k)).map(([k,n,i])=>`<span>${i} ${n}</span>`).join('')}</div>`:''}
@@ -133,7 +140,7 @@ function tela(){
   $('#app').innerHTML=`<div class="rec" id="rec"><button class="go" onclick="abreRec()">💡 Não achou o seu? Recomende um perfume</button></div>
     <div id="avres">${resumoAv()}</div>
     <div id="mom">${momentos()}</div>
-    <div class="bar">${[['','Todos'],...GEN].map(([k,n])=>`<button class="chip ${gen===k?'on':''}" onclick="gen='${k}';tela()">${n}</button>`).join('')}</div>
+    <div class="bar">${[['','Todos'],...GEN].map(([k,n])=>`<button class="chip ${k==='masculino'?'g-m':k==='feminino'?'g-f':''} ${gen===k?'on':''}" onclick="gen='${k}';tela()">${n}</button>`).join('')}</div>
     <input type="search" id="q" placeholder="Buscar perfume…" value="${esc(q)}" autocomplete="off" oninput="q=bq(this.value);$('#lst').innerHTML=lista()">
     <div id="lst">${lista()}</div>`;
 }
