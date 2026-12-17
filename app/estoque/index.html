@@ -3727,6 +3727,7 @@ function copiaRepo(){
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Lista copiada ✓'),()=>{prompt('Copie a lista:',t)});
 }
 /* ---------- COMPRAS (pedidos de reposição) E FORNECEDORES ---------- */
+const TIPOS_FORN=['Perfumes prontos','Essências','Frascos','Caixas e embalagens','Rótulos e etiquetas','Tampas e válvulas','Álcool e fixadores','Sacolas e brindes'];
 let cm={sub:'pedidos',fe:null,cp:null,mostra:{}};
 const forn=id=>db.fornecedores.find(f=>f.id===id);
 const siteUrl=t=>{t=String(t||'').trim();return !t?'':/^https?:\/\//i.test(t)?t:'https://'+t};
@@ -3835,6 +3836,7 @@ function fornHtml(){
   const f=cm.fe&&cm.fe!=='novo'?forn(cm.fe):null;
   const form=cm.fe?`<form class="card" style="border-color:var(--gold)" onsubmit="salvaForn(event)"><h2 style="margin:0 0 8px">${f?'Editar':'Novo'} fornecedor</h2><div class="grid">
     <div><label>Nome</label><input id="fo_nome" required maxlength="80" value="${esc(f?.nome)}"></div>
+    <div><label>O que vende (tipo de material)</label><input id="fo_tipo" list="fo_tipos" maxlength="80" placeholder="ex.: frascos, essências, caixas" value="${esc(f?.tipo)}"><datalist id="fo_tipos">${TIPOS_FORN.map(t=>`<option value="${t}">`).join('')}</datalist></div>
     <div><label>Telefone / WhatsApp</label><input id="fo_tel" inputmode="tel" value="${esc(f?.tel)}"></div>
     <div><label>Site</label><input id="fo_site" placeholder="www.exemplo.com.br" value="${esc(f?.site)}"></div>
     <div><label>Usuário (acesso ao site)</label><input id="fo_user" autocomplete="off" value="${esc(f?.usuario)}"></div>
@@ -3847,7 +3849,7 @@ function fornHtml(){
 }
 function fornCard(f){
   const url=siteUrl(f.site),wa=waFone(f.tel),m=cm.mostra[f.id],pend=db.compras.filter(c=>c.fid===f.id&&c.status==='pedido').length;
-  return `<div class="card"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><h3 style="margin:0">${esc(f.nome)}</h3>${pend?`<span class="tag low">${pend} pedido${pend>1?'s':''} a receber</span>`:''}</div>
+  return `<div class="card"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><h3 style="margin:0">${esc(f.nome)}</h3>${f.tipo?`<span class="tag" style="background:#f3ead4;color:var(--gold-d)">${esc(f.tipo)}</span>`:''}${pend?`<span class="tag low">${pend} pedido${pend>1?'s':''} a receber</span>`:''}</div>
    <p style="margin:8px 0 4px;font-size:14px">${f.tel?`📞 ${esc(f.tel)} `:''}${url?`${f.tel?'· ':''}🌐 <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(f.site)}</a>`:''}</p>
    ${f.usuario||f.senha?`<div style="background:#f7efdc;border-radius:10px;padding:9px 11px;margin:8px 0;font-size:14px">
      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="mut">Usuário:</span> <b style="word-break:break-all">${esc(f.usuario)||'—'}</b>${f.usuario?`<button class="b s sm" onclick="copiaForn(${f.id},'usuario')">Copiar</button>`:''}</div>
@@ -3858,7 +3860,7 @@ function fornCard(f){
 }
 function salvaForn(e){
   e.preventDefault();
-  const d={nome:$('#fo_nome').value.trim(),tel:$('#fo_tel').value.trim(),site:$('#fo_site').value.trim(),usuario:$('#fo_user').value.trim(),senha:$('#fo_pass').value,obs:$('#fo_obs').value.trim()};
+  const d={nome:$('#fo_nome').value.trim(),tipo:$('#fo_tipo').value.trim(),tel:$('#fo_tel').value.trim(),site:$('#fo_site').value.trim(),usuario:$('#fo_user').value.trim(),senha:$('#fo_pass').value,obs:$('#fo_obs').value.trim()};
   if(!d.nome)return;
   if(cm.fe==='novo')db.fornecedores.push({id:uid(),...d});else Object.assign(forn(cm.fe),d);
   cm.fe=null;save();toast('Fornecedor salvo');render();
