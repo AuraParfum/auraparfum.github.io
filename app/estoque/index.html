@@ -2524,17 +2524,17 @@ button.big{width:100%;padding:14px;font-size:16px}
 const KEY='auraparfum_estoque_v1';
 const uid=()=>Date.now()*100+Math.floor(Math.random()*100); // ids únicos mesmo com 2 pessoas criando ao mesmo tempo
 let db=load();
-const TAB_OK=['painel','produtos','venda','encomendas','vendas','clientes','fiado','despesas','sugestoes','avaliacoes','historico','financas','dados'];
+const TAB_OK=['painel','produtos','venda','encomendas','compras','vendas','clientes','fiado','despesas','sugestoes','avaliacoes','historico','financas','dados'];
 let tab=TAB_OK.includes(location.hash.slice(1))?location.hash.slice(1):'painel';
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TAB_OK.includes(h)&&h!==tab&&typeof render==='function')go(h)});
 let cart=[];
 
 function load(){
   try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.produtos){return norm(d)}}catch(e){}
-  return {produtos:[],vendas:[],movs:[],pagamentos:[],clientes:[],config:{pix:''},seq:1};
+  return {produtos:[],vendas:[],movs:[],pagamentos:[],clientes:[],fornecedores:[],compras:[],config:{pix:''},seq:1};
 }
 function norm(d){
-  d.pagamentos=d.pagamentos||[];d.encomendas=d.encomendas||[];d.log=d.log||[];
+  d.pagamentos=d.pagamentos||[];d.encomendas=d.encomendas||[];d.log=d.log||[];d.fornecedores=d.fornecedores||[];d.compras=d.compras||[];
   if(d.encomendas.some(e=>!e.itens)){
     const ck=n=>String(n||'').trim().toLowerCase(),out=[];
     d.encomendas.forEach(e=>{
@@ -2600,7 +2600,7 @@ async function push(){
 }
 function mescla(B,L,C){ // B = última versão sincronizada, L = minha, C = a da nuvem agora
   const out=JSON.parse(JSON.stringify(C)),J=JSON.stringify;
-  ['produtos','vendas','movs','pagamentos','clientes','encomendas','log'].forEach(k=>{
+  ['produtos','vendas','movs','pagamentos','clientes','encomendas','fornecedores','compras','log'].forEach(k=>{
     const b=new Map((B[k]||[]).map(x=>[x.id,x])),l=new Map((L[k]||[]).map(x=>[x.id,x])),res=new Map((C[k]||[]).map(x=>[x.id,x]));
     l.forEach((x,id)=>{
       const bx=b.get(id);
@@ -2663,20 +2663,21 @@ vendas:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
 encomendas:'<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
 clientes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3.2-6 6.5-6s6 2 6.5 6"/><path d="M16 5a3.5 3.5 0 0 1 0 6.5M18 14c2 .6 3.3 2.4 3.5 6"/>',
 despesas:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
+compras:'<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
 avaliacoes:'<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.2 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/>',
 sugestoes:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
 historico:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/>',
 financas:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
 fiado:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 dados:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'};
-const TABS_ALL=[['painel','Painel'],['produtos','Produtos'],['venda','Vender'],['encomendas','Encomendas'],['vendas','Vendas'],['clientes','Clientes'],['fiado','Fiado'],['despesas','Despesas'],['sugestoes','Sugestões'],['avaliacoes','Avaliações'],['historico','Histórico'],['financas','Finanças'],['dados','Backup']];
+const TABS_ALL=[['painel','Painel'],['produtos','Produtos'],['venda','Vender'],['encomendas','Encomendas'],['compras','Compras'],['vendas','Vendas'],['clientes','Clientes'],['fiado','Fiado'],['despesas','Despesas'],['sugestoes','Sugestões'],['avaliacoes','Avaliações'],['historico','Histórico'],['financas','Finanças'],['dados','Backup']];
 const souDono=()=>!!user&&dono===user.id;   // Finanças só existe para a conta dona
 function render(){
   pendingRender=false;
   const TABS=TABS_ALL.filter(([k])=>k!=='financas'||souDono());
   if(!TABS.some(([k])=>k===tab))tab='painel';
   $('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg><span>${n}${k==='clientes'&&pre.length?` <b class="bdg">${pre.length}</b>`:''}${k==='sugestoes'&&sug.length?` <b class="bdg">${sug.length}</b>`:''}${k==='avaliacoes'&&avPend()?` <b class="bdg">${avPend()}</b>`:''}</span></button>`).join('');
-  $('#app').innerHTML=({painel,produtos,venda,encomendas,vendas,clientes,fiado,despesas,sugestoes,avaliacoes,historico,financas,dados})[tab]();
+  $('#app').innerHTML=({painel,produtos,venda,encomendas,vendas,clientes,fiado,despesas,compras,sugestoes,avaliacoes,historico,financas,dados})[tab]();
 }
 function go(t){tab=t;if(t==='clientes')carregaPre();if(t==='sugestoes')carregaSug();if(t==='avaliacoes')carregaAv();if(t==='financas')finLoaded=false;if(t==='despesas')despLoaded=false;render();if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t)}
 
@@ -3405,7 +3406,7 @@ function vzTipDia(ev){
 /* ---------- HISTÓRICO (quem fez o quê) ---------- */
 // guarda uma foto dos dados após cada sincronização; a cada save() compara e anota o que mudou
 let logSnap=null;
-const LOG_COLS=['produtos','vendas','movs','pagamentos','clientes','encomendas'];
+const LOG_COLS=['produtos','vendas','movs','pagamentos','clientes','encomendas','fornecedores','compras'];
 const fotoLog=()=>{const o={};LOG_COLS.forEach(k=>o[k]=JSON.parse(JSON.stringify(db[k]||[])));return o};
 function marcaLog(){logSnap=fotoLog()}
 const quemFez=()=>user&&user.email?user.email.split('@')[0]:'?';
@@ -3423,6 +3424,9 @@ function eventosLog(a,b){
     return m.length?['produto',`Produto ${x.nome}: ${m.join(', ')}`]:null});
   const mv=(m,pre)=>m.tipo==='saida'?`${pre}Saída sem venda: ${m.qtd}× ${nomeP(m.pid)} (${m.motivo})`:m.tipo==='ajuste'?`${pre}Ajuste de conferência: ${nomeP(m.pid)} ${m.antes} → ${m.depois}`:`${pre}Entrada de estoque: ${m.qtd}× ${nomeP(m.pid)}`;
   dif('movs',m=>['estoque',mv(m,'')],m=>['estoque',mv(m,'Desfeito: ')]);
+  dif('fornecedores',x=>['compra',`Fornecedor cadastrado: ${x.nome}`],x=>['compra',`Fornecedor excluído: ${x.nome}`],(o,x)=>['compra',`Fornecedor ${x.nome}: dados alterados`]);
+  const fn=id=>{const f=b.fornecedores.find(y=>y.id===id)||a.fornecedores.find(y=>y.id===id);return f?f.nome:'(fornecedor)'};
+  dif('compras',x=>['compra',`Pedido de reposição para ${fn(x.fid)}: ${x.itens.length} item(ns)`],x=>['compra',`Pedido para ${fn(x.fid)} apagado`],(o,x)=>o.status!==x.status?['compra',x.status==='recebido'?`Pedido recebido de ${fn(x.fid)}: estoque atualizado`:`Recebimento do pedido de ${fn(x.fid)} desfeito`]:null);
   dif('clientes',x=>['cliente',`Cliente cadastrado: ${x.nome}`],x=>['cliente',`Cliente excluído: ${x.nome}`]);
   dif('encomendas',x=>['encomenda',`Encomenda: ${x.cliente}`],x=>['encomenda',`Encomenda excluída: ${x.cliente}`],(o,x)=>o.status!=='entregue'&&x.status==='entregue'?['encomenda',`Encomenda entregue: ${x.cliente}`]:null);
   return ev;
@@ -3721,6 +3725,149 @@ function salvaRepo(k,v){const n=Math.max(7,Math.min(365,Math.round(+v||0)));db.c
 function copiaRepo(){
   const t='Reposição:\n'+sugestaoRepo().map(x=>`• ${x.falta}× ${x.p.nome}${x.p.ml?' '+x.p.ml+'ml':''}`).join('\n');
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Lista copiada ✓'),()=>{prompt('Copie a lista:',t)});
+}
+/* ---------- COMPRAS (pedidos de reposição) E FORNECEDORES ---------- */
+let cm={sub:'pedidos',fe:null,cp:null,mostra:{}};
+const forn=id=>db.fornecedores.find(f=>f.id===id);
+const siteUrl=t=>{t=String(t||'').trim();return !t?'':/^https?:\/\//i.test(t)?t:'https://'+t};
+const waFone=t=>{const d=dig(t);return d.length>=10?(d.length<=11?'55':'')+d:''};
+const nomeItem=i=>{const p=i.pid&&prod(i.pid);return p?p.nome+(p.ml?' '+p.ml+'ml':''):(i.item||'Item')};
+const totalCompra=c=>c.itens.reduce((t,i)=>t+i.qtd*(i.custo||0),0);
+const copiaTxt=(t,m)=>(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(m||'Copiado ✓'),()=>{prompt('Copie:',t)});
+function compras(){
+  const ab=db.compras.filter(c=>c.status==='pedido').length;
+  return `<div class="chips" style="margin-bottom:10px"><button class="${cm.sub==='pedidos'?'on':''}" onclick="cm.sub='pedidos';render()">Pedidos${ab?` <small>${ab}</small>`:''}</button><button class="${cm.sub==='forn'?'on':''}" onclick="cm.sub='forn';render()">Fornecedores <small>${db.fornecedores.length}</small></button></div>`
+   +(cm.sub==='pedidos'?pedidosHtml():fornHtml());
+}
+/* --- pedidos --- */
+function pedidosHtml(){
+  const ab=db.compras.filter(c=>c.status==='pedido').sort((a,b)=>b.data.localeCompare(a.data)),rc=db.compras.filter(c=>c.status==='recebido').sort((a,b)=>(b.recebido||'').localeCompare(a.recebido||''));
+  return (cm.cp?cpForm():`<div class="card"><h2 style="margin:0 0 4px">Pedidos de reposição</h2>
+   <p class="mut" style="margin:0 0 10px;font-size:13px">Monte o pedido com o fornecedor e os itens. Ao receber, o estoque dos perfumes entra automaticamente.</p>
+   <button class="b" onclick="cpNovo()">＋ Novo pedido</button></div>`)
+  +`<div class="card"><h3 style="margin:0">A receber (${ab.length})</h3>${ab.length?ab.map(pedCard).join(''):'<p class="mut">Nenhum pedido em aberto.</p>'}</div>`
+  +(rc.length?`<div class="card"><details><summary style="cursor:pointer"><b>Recebidos (${rc.length})</b></summary>${rc.slice(0,30).map(pedCard).join('')}</details></div>`:'');
+}
+function cpNovo(){cm.cp={fid:db.fornecedores.length===1?db.fornecedores[0].id:null,itens:[],obs:''};render()}
+function cpForm(){
+  const c=cm.cp;
+  return `<div class="card" style="border-color:var(--gold)"><h2 style="margin:0 0 8px">Novo pedido</h2>
+   <label>Fornecedor</label>
+   <select onchange="cm.cp.fid=+this.value||null"><option value="">— escolha —</option>${db.fornecedores.map(f=>`<option value="${f.id}" ${c.fid===f.id?'selected':''}>${esc(f.nome)}</option>`).join('')}</select>
+   ${db.fornecedores.length?'':'<p class="mut" style="font-size:13px">Cadastre o fornecedor primeiro, na aba “Fornecedores”.</p>'}
+   <div class="row" style="margin:10px 0 4px"><button type="button" class="b s sm" onclick="cpSug()">Preencher com a sugestão de reposição</button></div>
+   ${c.itens.length?`<div class="tw"><table><tr><th>Item</th><th class="n">Qtd</th><th class="n">Custo un.</th><th></th></tr>
+    ${c.itens.map((i,k)=>`<tr><td class="ttl">${esc(nomeItem(i))}</td>
+     <td class="n" data-l="Qtd"><input type="number" min="1" value="${i.qtd}" style="width:70px" onchange="cpQtd(${k},this.value)"></td>
+     <td class="n" data-l="Custo un."><input inputmode="decimal" value="${i.custo||''}" style="width:90px" onchange="cpCusto(${k},this.value)"></td>
+     <td><button class="b s sm" onclick="cm.cp.itens.splice(${k},1);render()">✕</button></td></tr>`).join('')}</table></div>
+    <p class="mut" style="font-size:13px;margin:6px 0">Total estimado: <b>${R(totalCompra(c))}</b></p>`:'<p class="mut" style="font-size:13px">Nenhum item ainda. Adicione abaixo.</p>'}
+   <div style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px"><label>Adicionar item</label>
+    <select id="cp_p" onchange="cpEscolhe()"><option value="">— perfume —</option>${[...db.produtos].sort((a,b)=>a.nome.localeCompare(b.nome)).map(p=>`<option value="${p.id}">${esc(p.nome)}${p.ml?' '+esc(p.ml)+'ml':''} (estoque ${p.estoque})</option>`).join('')}<option value="outro">Outro item (digitar)…</option></select>
+    <input id="cp_t" placeholder="Nome do item" style="display:none;margin-top:6px">
+    <div class="grid" style="margin-top:6px"><div><label>Quantidade</label><input id="cp_q" type="number" min="1" value="1"></div><div><label>Custo unitário (R$)</label><input id="cp_c" inputmode="decimal" placeholder="opcional"></div></div>
+    <button type="button" class="b s sm" style="margin-top:8px" onclick="cpAdd()">Adicionar ao pedido</button></div>
+   <label style="margin-top:10px">Observações</label><input value="${esc(c.obs)}" oninput="cm.cp.obs=this.value" placeholder="ex.: entregar até sexta">
+   <div class="row" style="margin-top:12px"><button class="b" onclick="cpSalva()">Salvar pedido</button><button class="b s" onclick="cm.cp=null;render()">Cancelar</button></div></div>`;
+}
+function cpEscolhe(){const v=$('#cp_p').value;$('#cp_t').style.display=v==='outro'?'block':'none';const p=+v&&prod(+v);if(p)$('#cp_c').value=p.custo||''}
+function cpAdd(){
+  const v=$('#cp_p').value,q=Math.round(num($('#cp_q').value)),c=num($('#cp_c').value);
+  if(!v){toast('Escolha o perfume');return}
+  if(!(q>0)){toast('Informe a quantidade');return}
+  let it;
+  if(v==='outro'){const t=$('#cp_t').value.trim();if(!t){toast('Digite o nome do item');return}it={id:uid(),pid:null,item:t,qtd:q,custo:c}}
+  else{const ex=cm.cp.itens.find(i=>i.pid===+v);if(ex){ex.qtd+=q;if(c)ex.custo=c;render();return}it={id:uid(),pid:+v,item:'',qtd:q,custo:c}}
+  cm.cp.itens.push(it);render();
+}
+function cpQtd(k,v){const q=Math.round(num(v));if(q>0)cm.cp.itens[k].qtd=q;render()}
+function cpCusto(k,v){cm.cp.itens[k].custo=num(v);render()}
+function cpSug(){
+  const l=sugestaoRepo();if(!l.length){toast('Estoque suficiente, nada a sugerir');return}
+  l.forEach(x=>{const ex=cm.cp.itens.find(i=>i.pid===x.p.id);if(ex)ex.qtd=x.falta;else cm.cp.itens.push({id:uid(),pid:x.p.id,item:'',qtd:x.falta,custo:x.p.custo||0})});
+  render();toast('Itens da sugestão adicionados');
+}
+function cpSalva(){
+  const c=cm.cp;
+  if(!c.fid){toast('Escolha o fornecedor');return}
+  if(!c.itens.length){toast('Adicione ao menos um item');return}
+  db.compras.push({id:uid(),data:hoje(),fid:c.fid,itens:c.itens,obs:c.obs.trim(),status:'pedido'});
+  cm.cp=null;save();toast('Pedido salvo');render();
+}
+function pedTexto(c){
+  const f=forn(c.fid);
+  return `Pedido${f?' para '+f.nome:''}:\n`+c.itens.map(i=>`• ${i.qtd}× ${nomeItem(i)}`).join('\n')+(c.obs?`\nObs.: ${c.obs}`:'');
+}
+function pedCard(c){
+  const f=forn(c.fid),rec=c.status==='recebido',tot=totalCompra(c),wa=f&&waFone(f.tel);
+  return `<div style="border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;background:${rec?'#fafafa':'#fff'}">
+   <div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b>${f?esc(f.nome):'(fornecedor excluído)'}</b><span class="mut" style="font-size:12px;margin-left:auto">${rec?`recebido em ${dmy(c.recebido)}`:`pedido em ${dmy(c.data)}`}</span></div>
+   <ul style="margin:8px 0;padding-left:18px">${c.itens.map(i=>`<li>${i.qtd}× ${esc(nomeItem(i))}${i.custo?` <span class="mut">(${R(i.custo)})</span>`:''}</li>`).join('')}</ul>
+   ${c.obs?`<p class="mut" style="margin:0 0 6px;font-size:13px">${esc(c.obs)}</p>`:''}
+   ${tot?`<p style="margin:0 0 8px;font-size:13px">Total estimado: <b>${R(tot)}</b></p>`:''}
+   <span class="row"><button class="b s sm" onclick="copiaPedido(${c.id})">Copiar pedido</button>
+   ${wa?`<a class="b s sm" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(pedTexto(c))}">Enviar por WhatsApp</a>`:''}
+   ${rec?`<button class="b s sm" onclick="desfazRecebe(${c.id})">Desfazer recebimento</button>`
+        :`<button class="b sm" onclick="recebePedido(${c.id})">Marcar como recebido</button><button class="b s sm" onclick="apagaPedido(${c.id})">Apagar</button>`}</span></div>`;
+}
+function copiaPedido(id){const c=db.compras.find(x=>x.id===id);if(c)copiaTxt(pedTexto(c),'Pedido copiado ✓')}
+function recebePedido(id){
+  const c=db.compras.find(x=>x.id===id);if(!c)return;
+  const livres=c.itens.filter(i=>!(i.pid&&prod(i.pid))).length;
+  if(!confirm(`Marcar como recebido? O estoque dos perfumes do pedido aumenta automaticamente.${livres?`\n\n${livres} item(ns) digitado(s) à mão não entram no estoque.`:''}`))return;
+  c.movs=[];
+  c.itens.forEach(i=>{
+    const p=i.pid&&prod(i.pid);if(!p)return;
+    i.custoAnt=p.custo;p.estoque+=i.qtd;if(i.custo>0)p.custo=i.custo;
+    const m={id:uid(),data:hoje(),pid:p.id,qtd:i.qtd,tipo:'entrada',compra:c.id};db.movs.push(m);c.movs.push(m.id);
+  });
+  c.status='recebido';c.recebido=hoje();save();toast('Pedido recebido, estoque atualizado');render();
+}
+function desfazRecebe(id){
+  const c=db.compras.find(x=>x.id===id);if(!c||!confirm('Desfazer o recebimento? O estoque volta ao que era antes deste pedido.'))return;
+  c.itens.forEach(i=>{const p=i.pid&&prod(i.pid);if(!p)return;p.estoque=Math.max(0,p.estoque-i.qtd);if(i.custoAnt!=null){p.custo=i.custoAnt;delete i.custoAnt}});
+  db.movs=db.movs.filter(m=>!(c.movs||[]).includes(m.id));
+  c.status='pedido';delete c.recebido;delete c.movs;save();toast('Recebimento desfeito');render();
+}
+function apagaPedido(id){if(!confirm('Apagar este pedido?'))return;db.compras=db.compras.filter(c=>c.id!==id);save();render()}
+/* --- fornecedores --- */
+function fornHtml(){
+  const f=cm.fe&&cm.fe!=='novo'?forn(cm.fe):null;
+  const form=cm.fe?`<form class="card" style="border-color:var(--gold)" onsubmit="salvaForn(event)"><h2 style="margin:0 0 8px">${f?'Editar':'Novo'} fornecedor</h2><div class="grid">
+    <div><label>Nome</label><input id="fo_nome" required maxlength="80" value="${esc(f?.nome)}"></div>
+    <div><label>Telefone / WhatsApp</label><input id="fo_tel" inputmode="tel" value="${esc(f?.tel)}"></div>
+    <div><label>Site</label><input id="fo_site" placeholder="www.exemplo.com.br" value="${esc(f?.site)}"></div>
+    <div><label>Usuário (acesso ao site)</label><input id="fo_user" autocomplete="off" value="${esc(f?.usuario)}"></div>
+    <div><label>Senha</label><input id="fo_pass" autocomplete="off" value="${esc(f?.senha)}"></div>
+    <div><label>Observações</label><input id="fo_obs" value="${esc(f?.obs)}" placeholder="prazo, pedido mínimo…"></div></div>
+    <p class="mut" style="font-size:12px;margin:8px 0 0">🔒 Usuário e senha ficam visíveis para toda a equipe que usa o sistema.</p>
+    <div class="row" style="margin-top:10px"><button class="b">Salvar</button><button type="button" class="b s" onclick="cm.fe=null;render()">Cancelar</button></div></form>`
+   :`<div class="card"><h2 style="margin:0 0 4px">Fornecedores</h2><p class="mut" style="margin:0 0 10px;font-size:13px">Contatos e acessos de quem vende para você. Todos os vendedores enxergam esta lista.</p><button class="b" onclick="cm.fe='novo';render()">＋ Novo fornecedor</button></div>`;
+  return form+(db.fornecedores.length?[...db.fornecedores].sort((a,b)=>a.nome.localeCompare(b.nome)).map(fornCard).join(''):'<div class="card"><p class="mut" style="margin:0">Nenhum fornecedor cadastrado.</p></div>');
+}
+function fornCard(f){
+  const url=siteUrl(f.site),wa=waFone(f.tel),m=cm.mostra[f.id],pend=db.compras.filter(c=>c.fid===f.id&&c.status==='pedido').length;
+  return `<div class="card"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><h3 style="margin:0">${esc(f.nome)}</h3>${pend?`<span class="tag low">${pend} pedido${pend>1?'s':''} a receber</span>`:''}</div>
+   <p style="margin:8px 0 4px;font-size:14px">${f.tel?`📞 ${esc(f.tel)} `:''}${url?`${f.tel?'· ':''}🌐 <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(f.site)}</a>`:''}</p>
+   ${f.usuario||f.senha?`<div style="background:#f7efdc;border-radius:10px;padding:9px 11px;margin:8px 0;font-size:14px">
+     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="mut">Usuário:</span> <b style="word-break:break-all">${esc(f.usuario)||'—'}</b>${f.usuario?`<button class="b s sm" onclick="copiaForn(${f.id},'usuario')">Copiar</button>`:''}</div>
+     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span class="mut">Senha:</span> <b style="word-break:break-all">${f.senha?(m?esc(f.senha):'••••••••'):'—'}</b>${f.senha?`<button class="b s sm" onclick="cm.mostra[${f.id}]=!cm.mostra[${f.id}];render()">${m?'Ocultar':'Mostrar'}</button><button class="b s sm" onclick="copiaForn(${f.id},'senha')">Copiar</button>`:''}</div></div>`:''}
+   ${f.obs?`<p class="mut" style="margin:4px 0;font-size:13px">${esc(f.obs)}</p>`:''}
+   <span class="row" style="margin-top:8px">${url?`<a class="b s sm" target="_blank" rel="noopener noreferrer" href="${esc(url)}">Abrir site</a>`:''}${wa?`<a class="b s sm" target="_blank" rel="noopener" href="https://wa.me/${wa}">WhatsApp</a>`:''}
+   <button class="b s sm" onclick="cm.fe=${f.id};render();scrollTo(0,0)">Editar</button><button class="b s sm" onclick="apagaForn(${f.id})">Apagar</button></span></div>`;
+}
+function salvaForn(e){
+  e.preventDefault();
+  const d={nome:$('#fo_nome').value.trim(),tel:$('#fo_tel').value.trim(),site:$('#fo_site').value.trim(),usuario:$('#fo_user').value.trim(),senha:$('#fo_pass').value,obs:$('#fo_obs').value.trim()};
+  if(!d.nome)return;
+  if(cm.fe==='novo')db.fornecedores.push({id:uid(),...d});else Object.assign(forn(cm.fe),d);
+  cm.fe=null;save();toast('Fornecedor salvo');render();
+}
+function copiaForn(id,campo){const f=forn(id);if(f&&f[campo])copiaTxt(f[campo],campo==='senha'?'Senha copiada ✓':'Usuário copiado ✓')}
+function apagaForn(id){
+  const f=forn(id),n=db.compras.filter(c=>c.fid===id).length;
+  if(!f||!confirm(`Apagar o fornecedor ${f.nome}?${n?`\n\nOs ${n} pedido(s) dele continuam no histórico.`:''}`))return;
+  db.fornecedores=db.fornecedores.filter(x=>x.id!==id);save();render();
 }
 /* ---------- VENCIMENTOS E PARCELAS DO FIADO ---------- */
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
