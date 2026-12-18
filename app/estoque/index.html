@@ -2964,13 +2964,18 @@ function confBusca(v){conf.q=v;document.getElementById('cf_corpo').innerHTML=CF_
 function confHtml(){
   if(!conf)return `<div class="card"><div class="row"><div><h2 style="margin:0">Conferência de estoque</h2><span class="mut" style="font-size:13px">Conte as prateleiras e o app mostra o que não bate${ajustes().length?` · última em ${dmy(ajustes().sort((a,b)=>b.data.localeCompare(a.data))[0].data)}`:''}.</span></div>
     <button class="b right" onclick="conf={vals:{},q:''};render();scrollTo(0,0)">Conferir agora</button></div>
+    <div class="row" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px"><b>Lista para conferir à mão</b>
+      <span class="mut" style="font-size:13px">Folha para imprimir, contar na prateleira e depois digitar aqui</span>
+      <label style="margin:0;font-weight:400"><input type="checkbox" ${lcOp.zero?'checked':''} onchange="lcOp.zero=this.checked" style="width:auto"> incluir esgotados</label>
+      <label style="margin:0;font-weight:400"><input type="checkbox" ${lcOp.sistema?'checked':''} onchange="lcOp.sistema=this.checked" style="width:auto"> mostrar estoque do sistema</label>
+      <button class="b sm right" onclick="imprimeListaConf()">Imprimir lista</button></div>
     <div class="row" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px"><b>Relatório de inventário</b>
       <label style="margin:0;font-weight:400"><input type="checkbox" ${invOp.zero?'checked':''} onchange="invOp.zero=this.checked" style="width:auto"> incluir esgotados</label>
       <label style="margin:0;font-weight:400"><input type="checkbox" ${invOp.contagem?'checked':''} onchange="invOp.contagem=this.checked" style="width:auto"> coluna para contagem manual</label>
       <button class="b s sm right" onclick="imprimeInventario()">Imprimir / salvar PDF</button></div></div>`;
   return `<div class="card" style="border-color:var(--gold)"><h2 style="margin:0 0 4px">Conferência de estoque</h2>
    <p class="mut" style="margin:0 0 10px;font-size:13px">Digite quanto você contou de cada perfume. Deixe em branco os que não contou: eles não mudam.</p>
-   <input type="search" placeholder="Buscar perfume…" value="${esc(conf.q)}" oninput="confBusca(this.value)" style="margin-bottom:10px">
+   <div class="row" style="margin-bottom:10px"><input type="search" placeholder="Buscar perfume…" value="${esc(conf.q)}" oninput="confBusca(this.value)" style="flex:1;min-width:160px"><button class="b s sm" onclick="imprimeListaConf()">Imprimir lista</button></div>
    <div class="tw"><table class="rt"><tbody id="cf_corpo">${CF_TH}${confLinhas()}</tbody></table></div>
    <p id="cf_res" class="mut" style="margin:10px 0">${confResumo()}</p>
    <div class="row"><button class="b" onclick="aplicaConf()">Aplicar ajustes</button><button class="b s" onclick="conf=null;render()">Cancelar</button></div></div>`;
@@ -4238,6 +4243,29 @@ function relatorioHtml(per){ // per = 'YYYY-MM' (mês) ou 'YYYY' (ano inteiro)
   ${devs.length?`<table class="rel-g"><tr><th>Cliente</th><th class="n">Saldo</th></tr>${devs.map(v=>`<tr><td>${esc(v.nome)}</td><td class="n">${R(v.saldo)}</td></tr>`).join('')}
     <tr class="tot"><td>Total a receber</td><td class="n">${R(totDev)}</td></tr></table>`:'<p class="rel-nota">Nenhum saldo em aberto.</p>'}
   <p class="rel-rod">Documento gerado pelo sistema de estoque e vendas da Aura Parfum. Uso interno e confidencial.</p></div>`;
+}
+/* ---------- LISTA IMPRESSA PARA CONFERÊNCIA MANUAL ---------- */
+let lcOp={zero:true,sistema:false};
+function listaConfHtml(op){
+  const d=t=>String(t).split('-').reverse().join('/');
+  const ps=db.produtos.filter(p=>op.zero||p.estoque>0);
+  const grupos=[...GEN.map(([g,n])=>[n,ps.filter(p=>p.genero===g)]),['Sem gênero',ps.filter(p=>!GEN.some(x=>x[0]===p.genero))]].filter(([,l])=>l.length);
+  const C='padding:9px 6px',L=C+';border-bottom:1px solid #999';
+  return `<div class="rel"><div class="rel-cab"><div><div class="rel-marca">AURA <span>PARFUM</span></div><div class="rel-sub">Lista de conferência de estoque</div></div>
+   <div class="rel-per"><b>${d(hoje())}</b><br>${ps.length} perfumes</div></div>
+   <p class="rel-nota">Conte cada perfume na prateleira e anote a quantidade na coluna “Contado”. Depois digite os números em Produtos → Conferência de estoque.</p>
+   ${grupos.map(([nome,l])=>`<h3>${esc(nome)} (${l.length})</h3>
+    <table class="rel-g"><tr><th style="width:26px"></th><th>Perfume</th>${op.sistema?'<th class="n" style="width:70px">Sistema</th>':''}<th class="n" style="width:90px">Contado</th><th style="width:130px">Observação</th></tr>
+    ${[...l].sort((a,b)=>a.nome.localeCompare(b.nome)).map(p=>`<tr style="page-break-inside:avoid"><td style="${C}">☐</td><td style="${C}">${esc(p.nome)}${p.ml?' '+esc(p.ml)+'ml':''}</td>${op.sistema?`<td class="n" style="${C}">${p.estoque}</td>`:''}<td style="${C};border:1px solid #777"></td><td style="${L}"></td></tr>`).join('')}</table>`).join('')}
+   <p class="rel-nota" style="margin-top:22px">Conferido por: ______________________________ &nbsp; Data: ____/____/________</p>
+   <p class="rel-rod">Documento gerado pelo sistema de estoque e vendas da Aura Parfum. Uso interno.</p></div>`;
+}
+function imprimeListaConf(){
+  document.getElementById('relatorio')?.remove();
+  const el=document.createElement('div');el.id='relatorio';el.innerHTML=listaConfHtml(lcOp);document.body.appendChild(el);
+  const limpa=()=>{el.remove();removeEventListener('afterprint',limpa)};
+  addEventListener('afterprint',limpa);
+  setTimeout(()=>window.print(),100);
 }
 /* ---------- RELATÓRIO DE INVENTÁRIO ---------- */
 let invOp={zero:true,contagem:false};
