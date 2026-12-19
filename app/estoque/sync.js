@@ -53,6 +53,9 @@
     { key: 'fichas', table: 'fichas_tecnicas', cols: {
       pid: ['pid', 'N'], tipo: ['tipo', 's'], volume: ['volume', 'n'], macera: ['macera', 'i'], preparo: ['preparo', 's'], obs: ['obs', 's'],
       ingredientes: ['ingredientes', 'j', []], embalagem: ['embalagem', 'j', []], atualizado: ['atualizado', 'D'] } },
+    { key: 'lotes', table: 'lotes_fabricacao', cols: {
+      lote: ['lote', 's'], pid: ['pid', 'N'], produto: ['produto', 's'], funcao: ['funcao', 's'], qtd: ['qtd', 'i'], ml: ['ml', 'n'],
+      fab: ['fab', 'D'], val: ['val', 'D'], ingredientes: ['ingredientes', 's'] } },
     { key: 'log', table: 'app_log', cols: {
       t: ['t', 'T'], u: ['u', 's'], k: ['k', 's'], d: ['d', 's'] } },
   ];
