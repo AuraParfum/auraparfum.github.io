@@ -2725,10 +2725,12 @@ const GEN=[['masculino','Masculino'],['feminino','Feminino'],['unissex','Unissex
 const genNome=g=>(GEN.find(x=>x[0]===g)||[0,'Sem gênero'])[1];
 const tagGen=g=>`<span class="tag g-${g||'nd'}">${genNome(g)}</span>`;
 let fGen='',fTipo='';
-const ehBS=p=>!!p&&p.tipo==='body_splash';
-const tagTipo=p=>ehBS(p)?' <span class="tag" style="background:#efe6f5;color:#5b3a7a">Body splash</span>':'';
+const TIPOS=[['perfume','Perfume','Perfumes'],['body_splash','Body splash','Body splash'],['sabonete','Sabonete','Sabonetes']];
+const tipoDe=p=>(p&&p.tipo)||'perfume';
+const tipoNome=p=>(TIPOS.find(t=>t[0]===tipoDe(p))||TIPOS[0])[1];
+const tagTipo=p=>tipoDe(p)==='perfume'?'':` <span class="tag" style="background:#efe6f5;color:#5b3a7a">${tipoNome(p)}</span>`;
 function optsProd(lista){
-  const grupo=(g,ps)=>ps.length?`<optgroup label="${genNome(g)}">${ps.map(p=>`<option value="${p.id}">${esc(p.nome)}${ehBS(p)?' (body splash)':''} ${esc(p.ml)}ml — ${R(p.preco)} (${p.estoque} em estoque)</option>`).join('')}</optgroup>`:'';
+  const grupo=(g,ps)=>ps.length?`<optgroup label="${genNome(g)}">${ps.map(p=>`<option value="${p.id}">${esc(p.nome)}${tipoDe(p)==='perfume'?'':' ('+tipoNome(p).toLowerCase()+')'} ${esc(p.ml)}${tipoDe(p)==='sabonete'?'g':'ml'} — ${R(p.preco)} (${p.estoque} em estoque)</option>`).join('')}</optgroup>`:'';
   const ord=[...lista].sort((a,b)=>a.nome.localeCompare(b.nome));
   return [...GEN.map(([g])=>grupo(g,ord.filter(p=>p.genero===g))),grupo('',ord.filter(p=>!GEN.some(x=>x[0]===p.genero)))].join('');
 }
@@ -2847,7 +2849,7 @@ function produtos(){
   <details class="card fold" ${p||innerWidth>760?'open':''}><summary>${p?'Editar produto':'Novo produto'}</summary>
   <form onsubmit="salvaProd(event)">
   <div class="grid">
-    <div><label>Tipo de produto</label><select id="f_tipo" onchange="${p?'':"$('#f_pub').checked=this.value!=='body_splash'"}"><option value="perfume" ${ehBS(p)?'':'selected'}>Perfume</option><option value="body_splash" ${ehBS(p)?'selected':''}>Body splash</option></select></div>
+    <div><label>Tipo de produto</label><select id="f_tipo" onchange="${p?'':"$('#f_pub').checked=this.value==='perfume'"}">${TIPOS.map(([k,n])=>`<option value="${k}" ${tipoDe(p)===k?'selected':''}>${n}</option>`).join('')}</select></div>
     <div><label>Nome</label><input id="f_nome" required value="${esc(p?.nome)}"></div>
     <div><label>Marca / inspiração</label><input id="f_marca" value="${esc(p?.marca)}"></div>
     <div style="grid-column:1/-1"><label>Foto</label><div class="row">
@@ -2867,15 +2869,15 @@ function produtos(){
     <div><label>Frase de venda</label><input id="f_frase" maxlength="120" placeholder="ex.: Fresco e marcante para o dia a dia" value="${esc(p?.frase)}"></div>
     <div style="grid-column:1/-1"><label>Momentos ideais <span class="mut" style="font-weight:400">(filtro “Para qual momento?” do catálogo)</span></label><div class="chips" id="f_oc">${OCASIOES.map(([k,n,i])=>`<button type="button" class="${(p?.ocasioes||[]).includes(k)?'on':''}" data-k="${k}" onclick="this.classList.toggle('on')">${i} ${n}</button>`).join('')}</div></div>
     <div style="grid-column:1/-1"><label>Estilo / sensação</label><div class="chips" id="f_es">${ESTILOS.map(([k,n])=>`<button type="button" class="${(p?.estilos||[]).includes(k)?'on':''}" data-k="${k}" onclick="this.classList.toggle('on')">${n}</button>`).join('')}</div></div>
-    <div style="grid-column:1/-1"><label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="f_pub" style="width:auto;margin:0" ${p?.publico===false?'':'checked'}> Mostrar no catálogo online ${ehBS(p)?'<span class="mut" style="font-weight:400">(body splash fica fora do catálogo até o lançamento)</span>':''}</label></div>
+    <div style="grid-column:1/-1"><label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="f_pub" style="width:auto;margin:0" ${p?.publico===false?'':'checked'}> Mostrar no catálogo online ${tipoDe(p)!=='perfume'?'<span class="mut" style="font-weight:400">(este tipo fica fora do catálogo até você marcar)</span>':''}</label></div>
     <div class="row"><button class="b">${p?'Salvar':'Adicionar'}</button>${p?'<button type="button" class="b s" onclick="cancelaProd()">Cancelar</button>':''}</div>
   </div></form></details>
   <div class="card"><h2>Produtos (${db.produtos.length})<span class="mut" style="font-size:13px;font-weight:400"> · fichas técnicas: ${db.produtos.filter(p=>fichaDe(p.id)).length} de ${db.produtos.length}</span></h2>
-  <div class="chips" style="margin-bottom:6px">${[['','Todos os tipos'],['perfume','Perfumes'],['body_splash','Body splash']].map(([k,n])=>`<button class="${fTipo===k?'on':''}" onclick="fTipo='${k}';render()">${n} <small>${db.produtos.filter(p=>!k||(k==='body_splash')===ehBS(p)).length}</small></button>`).join('')}</div>
+  <div class="chips" style="margin-bottom:6px">${[['','Todos os tipos',''],...TIPOS.map(t=>[t[0],t[2]])].map(([k,n])=>`<button class="${fTipo===k?'on':''}" onclick="fTipo='${k}';render()">${n} <small>${db.produtos.filter(p=>!k||tipoDe(p)===k).length}</small></button>`).join('')}</div>
   <div class="chips">${[['','Todos'],...GEN].map(([k,n])=>`<button class="${fGen===k?'on':''}" onclick="fGen='${k}';render()">${n} <small>${db.produtos.filter(p=>!k||p.genero===k).length}</small></button>`).join('')}${db.produtos.some(p=>!GEN.some(x=>x[0]===p.genero))?`<button class="${fGen==='nd'?'on':''}" onclick="fGen='nd';render()">Sem gênero <small>${db.produtos.filter(p=>!GEN.some(x=>x[0]===p.genero)).length}</small></button>`:''}</div>
   <div class="tw"><table class="rt g2">
   <tr><th>Produto</th><th class="n">Custo</th><th class="n">Preço</th><th class="n">Margem</th><th class="n">Estoque</th><th></th></tr>
-  ${db.produtos.filter(p=>!fTipo||(fTipo==='body_splash')===ehBS(p)).filter(p=>!fGen||(fGen==='nd'?!GEN.some(x=>x[0]===p.genero):p.genero===fGen)).sort((a,b)=>a.nome.localeCompare(b.nome)).map(p=>{const m=p.preco?((p.preco-p.custo)/p.preco*100):0;return `<tr>
+  ${db.produtos.filter(p=>!fTipo||tipoDe(p)===fTipo).filter(p=>!fGen||(fGen==='nd'?!GEN.some(x=>x[0]===p.genero):p.genero===fGen)).sort((a,b)=>a.nome.localeCompare(b.nome)).map(p=>{const m=p.preco?((p.preco-p.custo)/p.preco*100):0;return `<tr>
     <td class="ttl"><div class="pn">${thumb(p)}<div>${esc(p.nome)} ${tagGen(p.genero)}${tagTipo(p)}<br><span class="mut">${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''}</span></div></div></td>
     <td class="n" data-l="Custo">${R(p.custo)}</td><td class="n" data-l="Preço">${R(p.preco)}</td><td class="n" data-l="Margem">${m.toFixed(0)}%</td>
     <td class="n" data-l="Estoque"><span class="tag ${p.estoque<=p.minimo?'low':'ok'}">${p.estoque}</span></td>
@@ -4526,7 +4528,8 @@ function restaura(f){
 const FT_CATS=[['essencia','Essência / fragrância'],['alcool','Álcool'],['agua','Água'],['fixador','Fixador'],['aditivo','Aditivo (glicerina, hidratante…)'],['visual','Corante / glitter'],['outro','Outro']];
 const FT_MOD={
   perfume:{nome:'Perfume',ing:[['essencia','Essência'],['alcool','Álcool de cereais'],['fixador','Fixador']],emb:['Frasco','Tampa / válvula','Rótulo','Caixa']},
-  body_splash:{nome:'Body splash',ing:[['essencia','Essência'],['alcool','Álcool de cereais'],['agua','Água'],['aditivo','Glicerina']],emb:['Frasco','Tampa / válvula','Rótulo']}
+  body_splash:{nome:'Body splash',ing:[['essencia','Essência'],['alcool','Álcool de cereais'],['agua','Água'],['aditivo','Glicerina']],emb:['Frasco','Tampa / válvula','Rótulo']},
+  sabonete:{nome:'Sabonete',ing:[['outro','Base glicerinada branca'],['essencia','Essência']],emb:['Filme / embalagem','Rótulo']}
 };
 let ftPid=null,ftLote=10,ftUltimo=0;
 const ftId=()=>{let v=uid();if(v<=ftUltimo)v=ftUltimo+1;ftUltimo=v;return v};
@@ -4636,7 +4639,7 @@ function fichaView(){
   if(!f){
     const outras=db.fichas.filter(x=>prod(x.pid));
     return topo+`<div class="card"><p>Este produto ainda não tem ficha. Escolha o modelo para começar:</p>
-      <div class="row"><button class="b${ehBS(p)?' s':''}" onclick="ftNova(${p.id},'perfume')">Ficha de perfume</button><button class="b${ehBS(p)?'':' s'}" onclick="ftNova(${p.id},'body_splash')">Ficha de body splash</button></div>
+      <div class="row">${TIPOS.map(([k,n])=>`<button class="b${tipoDe(p)===k?'':' s'}" onclick="ftNova(${p.id},'${k}')">Ficha de ${n.toLowerCase()}</button>`).join('')}</div>
       ${outras.length?`<p class="mut" style="margin-top:16px">Ou copie a fórmula de outro produto e só ajuste as quantidades:</p>
       <select onchange="if(this.value)ftCopia(${p.id},this.value)"><option value="">Copiar de…</option>${outras.map(x=>`<option value="${x.pid}">${esc(prod(x.pid).nome)} (${FT_MOD[x.tipo]?FT_MOD[x.tipo].nome:x.tipo})</option>`).join('')}</select>`:''}</div>`;
   }
@@ -4743,12 +4746,12 @@ function etiquetaHtml(l,modelo){
   const ing=`<div class="e-t">Ingredientes</div>${esc(l.ingredientes)}.`, adv=`<div class="e-t">Advertências</div>${esc(c.adv)}`;
   if(baixa)return `<div class="etq e-h" style="width:${c.larg}mm;height:${c.alt}mm">
     <div><div class="e-marca">${esc(c.marca)}</div><div class="e-nome">${esc(l.produto)}</div><div class="e-fun">${esc(l.funcao)}</div>
-      <div class="e-selo">PRODUTO ARTESANAL</div><div class="e-vol">${ftN(l.ml)}&nbsp;ml</div></div>
+      <div class="e-selo">PRODUTO ARTESANAL</div><div class="e-vol">${ftN(l.ml)}&nbsp;${/sabonete/i.test(l.funcao)?'g':'ml'}</div></div>
     <div>${ing}${adv}</div>
     <div>${dados}<div class="e-fim">${prodPor}</div></div></div>`;
   return `<div class="etq" style="width:${c.larg}mm;height:${c.alt}mm">
     <div><div class="e-marca">${esc(c.marca)}</div><div class="e-nome">${esc(l.produto)}</div><div class="e-fun">${esc(l.funcao)}</div>
-      <div class="e-selo">PRODUTO ARTESANAL</div><div class="e-vol">${ftN(l.ml)} ml</div></div>
+      <div class="e-selo">PRODUTO ARTESANAL</div><div class="e-vol">${ftN(l.ml)} ${/sabonete/i.test(l.funcao)?'g':'ml'}</div></div>
     <div>${ing}${adv}${dados}<div class="e-fim">${prodPor}</div></div></div>`;
 }
 const fb={data:'',modelo:'completa',linhas:[{pid:'',qtd:''}],ver:null};
