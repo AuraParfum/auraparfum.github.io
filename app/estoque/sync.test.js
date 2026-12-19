@@ -236,3 +236,23 @@ test('pagina quando passa de 1000 linhas', async () => {
   const out = await S.loadAll(sb, OWNER);
   assert.equal(out.clientes.length, 1501);
 });
+
+test('ficha técnica: ingredientes e embalagem ficam no jsonb e voltam iguais', async () => {
+  const sb = fakeSb(), db = seed();
+  db.fichas = [{ id: 900, pid: 1, tipo: 'body_splash', volume: 100, macera: 0, preparo: 'misturar', obs: '', atualizado: '2026-12-19',
+    ingredientes: [{ id: 1, cat: 'essencia', nome: 'Essência X', qtd: 10, compraQtd: 100, compraPreco: 90 }, { id: 2, cat: 'agua', nome: 'Água', qtd: 85, compraQtd: 0, compraPreco: 0 }],
+    embalagem: [{ id: 3, nome: 'Frasco', qtd: 1, custo: 2.5 }] }];
+  const base = await bootDb(sb, db);
+  const out = await S.loadAll(sb, OWNER);
+  assert.deepEqual(out.fichas[0].ingredientes, db.fichas[0].ingredientes);
+  assert.equal(out.fichas[0].tipo, 'body_splash');
+  // mudar um ingrediente grava só a ficha
+  sb.log.length = 0;
+  db.fichas[0].ingredientes[0].qtd = 12;
+  await S.push(sb, base, db, OWNER);
+  assert.deepEqual(sb.log.map(l => l[1]), ['fichas_tecnicas']);
+  assert.equal(sb.T.fichas_tecnicas[0].ingredientes[0].qtd, 12);
+  db.fichas = [];
+  await S.push(sb, base, db, OWNER);
+  assert.equal(sb.T.fichas_tecnicas.length, 0);
+});

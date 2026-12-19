@@ -50,6 +50,9 @@
       nome: ['nome', 's'], tipo: ['tipo', 's'], tel: ['tel', 's'], site: ['site', 's'], usuario: ['usuario', 's'], senha: ['senha', 's'], obs: ['obs', 's'] } },
     { key: 'compras', table: 'compras', cols: {
       data: ['data', 'D'], fid: ['fid', 'N'], itens: ['itens', 'j', []], obs: ['obs', 's'], status: ['status', 's'] } },
+    { key: 'fichas', table: 'fichas_tecnicas', cols: {
+      pid: ['pid', 'N'], tipo: ['tipo', 's'], volume: ['volume', 'n'], macera: ['macera', 'i'], preparo: ['preparo', 's'], obs: ['obs', 's'],
+      ingredientes: ['ingredientes', 'j', []], embalagem: ['embalagem', 'j', []], atualizado: ['atualizado', 'D'] } },
     { key: 'log', table: 'app_log', cols: {
       t: ['t', 'T'], u: ['u', 's'], k: ['k', 's'], d: ['d', 's'] } },
   ];
