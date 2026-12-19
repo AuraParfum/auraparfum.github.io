@@ -4785,6 +4785,29 @@ function imprimeEtiquetas(ids,modelo){
   addEventListener('afterprint',limpa);
   setTimeout(()=>window.print(),100);
 }
+// Exporta a etiqueta como JPG (300 dpi): desenha o HTML da etiqueta num SVG e converte em imagem
+async function etiquetaJpg(id,modelo){
+  const l=db.lotes.find(x=>x.id===id);if(!l)return;
+  const c=rotCfg(),lote=modelo==='lote',wmm=lote?(c.larg>60?40:c.larg):c.larg;
+  const box=document.createElement('div');box.innerHTML=etiquetaHtml(l,modelo);const el=box.firstElementChild;
+  document.body.appendChild(box);box.style.cssText='position:fixed;left:-9999px;top:0';
+  const hmm=lote?el.getBoundingClientRect().height/3.7795:c.alt;
+  const css=[...document.styleSheets].flatMap(ss=>{try{return [...ss.cssRules]}catch(e){return []}}).filter(r=>r.selectorText&&r.selectorText.includes('.etq')).map(r=>r.cssText).join('\n');
+  const html=new XMLSerializer().serializeToString(el);box.remove();
+  const W=Math.round(wmm*3.7795),H=Math.round(hmm*3.7795),k=300/96;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style>${css}</style>${html}</div></foreignObject></svg>`;
+  const img=new Image();
+  await new Promise((ok,err)=>{img.onload=ok;img.onerror=()=>err(new Error('img'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
+  const cv=document.createElement('canvas');cv.width=Math.round(W*k);cv.height=Math.round(H*k);
+  const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.scale(k,k);cx.drawImage(img,0,0,W,H);
+  const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.95));
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='etiqueta-'+l.lote+(lote?'-lote':'')+'.jpg';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+async function fbJpg(ids,modelo){
+  try{for(const id of ids){await etiquetaJpg(id,modelo);await new Promise(r=>setTimeout(r,300))}toast('JPG gerado ✓')}
+  catch(e){console.error(e);toast('Não consegui gerar o JPG neste navegador')}
+}
 function fbApaga(id){const l=db.lotes.find(x=>x.id===id);if(!l||!confirm('Apagar o lote '+l.lote+'? O número não será reaproveitado só se você não apagar. Confirmar?'))return;db.lotes=db.lotes.filter(x=>x.id!==id);if(fb.ver)fb.ver=fb.ver.filter(x=>x!==id);save();render()}
 function fbVer(ids){fb.ver=ids;render();scrollTo(0,0)}
 function fbConfereTamanho(){   // avisa se o texto não coube na etiqueta no tamanho escolhido
@@ -4804,6 +4827,7 @@ function fabricacao(){
     <p class="mut">Tamanho real na tela (${c.larg} × ${c.alt} mm). Imprime uma etiqueta por frasco.</p><div id="fb_aviso"></div>
     ${ver.map(l=>`<div style="margin:12px 0"><p><b>Lote ${esc(l.lote)}</b> · ${esc(l.produto)} · ${l.qtd} frasco(s) · Fab. ${brData(l.fab)} · Val. ${brData(l.val)}</p>${etiquetaHtml(l,fb.modeloVer||fb.modelo)}</div>`).join('')}
     <div class="row"><button class="b" onclick="imprimeEtiquetas(fb.ver,fb.modeloVer||fb.modelo)">Imprimir ${ver.reduce((s,l)=>s+l.qtd,0)} etiqueta(s)</button>
+    <button class="b s" onclick="fbJpg(fb.ver,fb.modeloVer||fb.modelo)">Baixar JPG${ver.length>1?' ('+ver.length+')':''}</button>
     <button class="b s" onclick="fb.modeloVer=(fb.modeloVer||fb.modelo)==='lote'?'completa':'lote';render()">Ver modelo ${(fb.modeloVer||fb.modelo)==='lote'?'completo':'só lote e datas'}</button>
     <button class="b s" onclick="fb.ver=null;render()">Fechar</button></div></div>`:''}
   <details class="card fold" ${pendCfg.length||innerWidth>760?'open':''}><summary>Dados do rótulo ${pendCfg.length?'<span class="tag low">falta preencher</span>':'<span class="tag ok">completo</span>'}</summary>
