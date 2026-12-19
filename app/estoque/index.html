@@ -2406,6 +2406,7 @@ button.sm small{opacity:.7}
 .etq .e-selo{display:inline-block;border:1px solid #111;padding:.4mm 1.4mm;margin:2mm 0;font-weight:700;font-size:6.4pt;letter-spacing:.06em}
 .etq .e-vol{font:700 11pt Arial,sans-serif;margin-top:1mm}.etq .e-t{font-weight:700;text-transform:uppercase;font-size:5.8pt;letter-spacing:.08em;color:#8f6f25;margin:1.4mm 0 .3mm}.etq .e-t:first-child{margin-top:0}
 .etq .e-dat{display:flex;gap:2.5mm;flex-wrap:wrap;margin-top:1.4mm;font-size:6.8pt}.etq .e-fim{margin-top:1.4mm;border-top:.2mm solid #bbb;padding-top:1mm}
+.etq.e-h{grid-template-columns:27% 1fr 1fr;gap:1.8mm;padding:1.2mm 1.6mm;font-size:5.3pt;line-height:1.15}.etq.e-h .e-marca{font-size:4.4pt}.etq.e-h .e-nome{font-size:8.5pt;margin:.6mm 0 .4mm}.etq.e-h .e-fun{font-size:4.8pt}.etq.e-h .e-selo{font-size:4.6pt;margin:.8mm 0;padding:.2mm .8mm;white-space:nowrap}.etq.e-h .e-vol{font-size:8pt;margin:0;white-space:nowrap}.etq.e-h .e-t{font-size:4.2pt;margin:.6mm 0 .1mm}.etq.e-h .e-dat{margin-top:0;gap:1.4mm;font-size:5.5pt}.etq.e-h .e-fim{margin-top:.6mm;padding-top:.4mm}
 .etq.e-lote{display:block;font-size:7.4pt;line-height:1.3;padding:1.6mm 2.2mm}.etq.e-lote div{white-space:nowrap}
 .etq-folha{display:flex;flex-wrap:wrap;gap:2mm;align-items:flex-start}
 .etq.estoura{outline:2px solid #b3392f}
@@ -4688,7 +4689,7 @@ function imprimeFicha(){
 // Segue o guia "Rotulagem · Cosmético artesanal" (minuta ANVISA): os 9 itens obrigatórios do Art. 20,
 // validade de até 12 meses a partir da fabricação (Art. 9º) e lote no formato AAMMDD-NN.
 const ROT_ADV='Uso externo. Manter fora do alcance de crianças. Em caso de irritação, suspender o uso e procurar orientação médica. Conservar em local fresco, ao abrigo da luz e do calor.';
-const rotCfg=()=>({marca:'Aura Parfum',empresa:'',endereco:'',contato:'sac@auraparfumbr.com.br',cnpj:'',licenca:'',adv:ROT_ADV,larg:90,alt:60,...(db.config.rotulo||{})});
+const rotCfg=()=>({marca:'Aura Parfum',empresa:'',endereco:'',contato:'sac@auraparfumbr.com.br',cnpj:'',licenca:'',adv:ROT_ADV,larg:110,alt:25,...(db.config.rotulo||{})});
 function setRot(k,v){db.config.rotulo={...rotCfg(),[k]:(k==='larg'||k==='alt')?Math.max(20,Math.min(200,Math.round(num(v))||0)):String(v).trim()};save();toast('Salvo ✓');fbConfere()}
 const p2=n=>String(n).padStart(2,'0');
 const hojeLocal=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};   // data local (hoje() usa UTC)
@@ -4732,13 +4733,19 @@ function etiquetaHtml(l,modelo){
   const c=rotCfg();
   if(modelo==='lote')return `<div class="etq e-lote" style="width:${c.larg>60?40:c.larg}mm"><div><b>Lote:</b> ${esc(l.lote)}</div><div><b>Fab.:</b> ${brData(l.fab)}</div><div><b>Val.:</b> ${brData(l.val)}</div></div>`;
   const ident=[c.empresa,c.cnpj?'CNPJ '+c.cnpj:'',c.licenca?'Licença sanitária '+c.licenca:''].filter(Boolean).map(esc).join(' · ');
+  const baixa=c.alt<=40;   // etiqueta baixa e larga (ex.: lateral de caixa 110×25): três colunas
+  const dados=`<div class="e-dat"><span><b>Fab.:</b> ${brData(l.fab)}</span><span><b>Val.:</b> ${brData(l.val)}</span><span><b>Lote:</b> ${esc(l.lote)}</span></div>`;
+  const prodPor=`<b>Produzido por:</b> ${ident}<br>${esc(c.endereco)}<br>${esc(c.contato)}`;
+  const ing=`<div class="e-t">Ingredientes</div>${esc(l.ingredientes)}.`, adv=`<div class="e-t">Advertências</div>${esc(c.adv)}`;
+  if(baixa)return `<div class="etq e-h" style="width:${c.larg}mm;height:${c.alt}mm">
+    <div><div class="e-marca">${esc(c.marca)}</div><div class="e-nome">${esc(l.produto)}</div><div class="e-fun">${esc(l.funcao)}</div>
+      <div class="e-selo">PRODUTO ARTESANAL</div><div class="e-vol">${ftN(l.ml)}&nbsp;ml</div></div>
+    <div>${ing}${adv}</div>
+    <div>${dados}<div class="e-fim">${prodPor}</div></div></div>`;
   return `<div class="etq" style="width:${c.larg}mm;height:${c.alt}mm">
     <div><div class="e-marca">${esc(c.marca)}</div><div class="e-nome">${esc(l.produto)}</div><div class="e-fun">${esc(l.funcao)}</div>
       <div class="e-selo">PRODUTO ARTESANAL</div><div class="e-vol">${ftN(l.ml)} ml</div></div>
-    <div><div class="e-t">Ingredientes</div>${esc(l.ingredientes)}.
-      <div class="e-t">Advertências</div>${esc(c.adv)}
-      <div class="e-dat"><span><b>Fab.:</b> ${brData(l.fab)}</span><span><b>Val.:</b> ${brData(l.val)}</span><span><b>Lote:</b> ${esc(l.lote)}</span></div>
-      <div class="e-fim"><b>Produzido por:</b> ${ident}<br>${esc(c.endereco)}<br>${esc(c.contato)}</div></div></div>`;
+    <div>${ing}${adv}${dados}<div class="e-fim">${prodPor}</div></div></div>`;
 }
 const fb={data:'',modelo:'completa',linhas:[{pid:'',qtd:''}],ver:null};
 function fbAddLinha(){fb.linhas.push({pid:'',qtd:''});render()}
