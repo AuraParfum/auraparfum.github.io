@@ -2711,7 +2711,7 @@ const TABS_ALL=[['painel','Painel'],['produtos','Produtos'],['fabricacao','Fabri
 const souDono=()=>!!user&&dono===user.id;   // Finanças só existe para a conta dona
 function render(){
   pendingRender=false;
-  const TABS=TABS_ALL.filter(([k])=>(k!=='financas'&&k!=='fabricacao')||souDono());
+  const TABS=TABS_ALL.filter(([k])=>k!=='financas'||souDono());
   if(!TABS.some(([k])=>k===tab))tab='painel';
   $('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg><span>${n}${k==='clientes'&&pre.length?` <b class="bdg">${pre.length}</b>`:''}${k==='sugestoes'&&sug.length?` <b class="bdg">${sug.length}</b>`:''}${k==='avaliacoes'&&avPend()?` <b class="bdg">${avPend()}</b>`:''}</span></button>`).join('');
   $('#app').innerHTML=({painel,produtos,fabricacao,venda,encomendas,vendas,clientes,fiado,despesas,compras,sugestoes,avaliacoes,historico,financas,dados})[tab]();
@@ -2838,7 +2838,7 @@ function cancelaProd(){editId=null;pend=null;rmFoto=false;render()}
 /* ---------- PRODUTOS ---------- */
 let editId=null;
 function produtos(){
-  if(ftPid!==null&&souDono())return fichaView();
+  if(ftPid!==null)return fichaView();
   const p=editId?prod(editId):null;
   return `
   ${conf?confHtml():''}
@@ -2867,7 +2867,7 @@ function produtos(){
     <div style="grid-column:1/-1"><label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="f_pub" style="width:auto;margin:0" ${p?.publico===false?'':'checked'}> Mostrar no catálogo online</label></div>
     <div class="row"><button class="b">${p?'Salvar':'Adicionar'}</button>${p?'<button type="button" class="b s" onclick="cancelaProd()">Cancelar</button>':''}</div>
   </div></form></details>
-  <div class="card"><h2>Produtos (${db.produtos.length})${souDono()?` <span class="mut" style="font-size:13px;font-weight:400">· fichas técnicas: ${db.produtos.filter(p=>fichaDe(p.id)).length} de ${db.produtos.length}</span>`:''}</h2>
+  <div class="card"><h2>Produtos (${db.produtos.length})<span class="mut" style="font-size:13px;font-weight:400"> · fichas técnicas: ${db.produtos.filter(p=>fichaDe(p.id)).length} de ${db.produtos.length}</span></h2>
   <div class="chips">${[['','Todos'],...GEN].map(([k,n])=>`<button class="${fGen===k?'on':''}" onclick="fGen='${k}';render()">${n} <small>${db.produtos.filter(p=>!k||p.genero===k).length}</small></button>`).join('')}${db.produtos.some(p=>!GEN.some(x=>x[0]===p.genero))?`<button class="${fGen==='nd'?'on':''}" onclick="fGen='nd';render()">Sem gênero <small>${db.produtos.filter(p=>!GEN.some(x=>x[0]===p.genero)).length}</small></button>`:''}</div>
   <div class="tw"><table class="rt g2">
   <tr><th>Produto</th><th class="n">Custo</th><th class="n">Preço</th><th class="n">Margem</th><th class="n">Estoque</th><th></th></tr>
@@ -2879,7 +2879,7 @@ function produtos(){
       <button class="b s sm" onclick="entrada(${p.id})">+ Entrada</button>
       ${p.estoque>0?`<button class="b s sm" onclick="saidaForm(${p.id})">− Saída</button>`:''}
       <button class="b s sm" onclick="editaProd(${p.id})">Editar</button>
-      ${souDono()?`<button class="b s sm" onclick="abreFicha(${p.id})">${fichaDe(p.id)?'Ficha':'+ Ficha'}</button>`:''}
+      <button class="b s sm" onclick="abreFicha(${p.id})">${fichaDe(p.id)?'Ficha':'+ Ficha'}</button>
       <button class="b d sm" onclick="delProd(${p.id})">✕</button></td></tr>`}).join('')||'<tr><td colspan="6" class="mut">Nenhum produto cadastrado.</td></tr>'}
   </table></div></div>
   ${conf?'':confHtml()}
@@ -4816,7 +4816,6 @@ function fbConfereTamanho(){   // avisa se o texto não coube na etiqueta no tam
   if(a)a.innerHTML=n?'<div class="ftw">⚠ O texto não cabe na etiqueta neste tamanho (borda vermelha). Aumente a altura ou a largura em “Dados do rótulo”.</div>':'';
 }
 function fabricacao(){
-  if(!souDono())return '<div class="card"><p class="mut">Esta área é restrita ao dono da conta.</p></div>';
   const c=rotCfg(),comFicha=db.produtos.filter(p=>fichaDe(p.id)).sort((a,b)=>a.nome.localeCompare(b.nome));
   const pendCfg=rotPendCfg(),fab=fb.data||hojeLocal();
   const campo=(k,rot,ph,full)=>`<div${full?' style="grid-column:1/-1"':''}><label>${rot}</label><input value="${esc(c[k])}" placeholder="${esc(ph||'')}" onchange="setRot('${k}',this.value)"></div>`;
