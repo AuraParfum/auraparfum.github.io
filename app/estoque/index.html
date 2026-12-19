@@ -4547,7 +4547,7 @@ function ftResumoHtml(f,p){
   const c=ftCalc(f),lucro=p.preco-c.total,marg=p.preco?lucro/p.preco*100:0,dif=(+f.volume||0)-c.ml;
   return `
   ${c.semPreco?`<div class="ftw">⚠ ${c.semPreco} item(ns) com quantidade mas sem preço: o custo está incompleto.</div>`:''}
-  ${(+f.volume>0&&c.ml>0&&Math.abs(dif)>0.5)?`<div class="ftw">⚠ Os ingredientes somam ${ftN(c.ml)} ml e o frasco é de ${ftN(f.volume)} ml (diferença de ${ftN(Math.abs(dif))} ml).</div>`:''}
+  ${(+f.volume>0&&c.ml>0&&Math.abs(dif)>Math.max(0.5,f.volume*0.03))?`<div class="ftw">⚠ Os ingredientes somam ${ftN(c.ml)} ml e o frasco é de ${ftN(f.volume)} ml (diferença de ${ftN(Math.abs(dif))} ml).</div>`:''}
   <div class="ftk">
     <div><span class="mut">Volume dos ingredientes</span><b>${ftN(c.ml)} ml</b></div>
     <div><span class="mut">Concentração de essência</span><b>${ftN(c.conc)}%</b></div>
