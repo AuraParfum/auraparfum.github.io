@@ -4762,7 +4762,7 @@ function fbConfere(){
   const box=document.getElementById('fb_pend');if(!box)return;
   const cfg=rotPendCfg(),linhas=fb.linhas.filter(l=>l.pid||l.qtd),pf=[];
   linhas.forEach(l=>{const p=prod(l.pid);if(!p){pf.push('Escolha o perfume em todas as linhas preenchidas');return}
-    if(!(Math.round(num(l.qtd))>0))pf.push(p.nome+': informe a quantidade de frascos');
+    if(!(Math.round(num(l.qtd))>0))pf.push(p.nome+': informe a quantidade');
     rotPendFicha(p,fichaDe(p.id)).forEach(t=>pf.push(p.nome+': '+t))});
   fb.pend=[...cfg,...pf];
   box.innerHTML=fb.pend.length?`<div class="ftw"><b>Antes de gerar, resolva:</b><ul style="margin:6px 0 0 18px;padding:0">${[...new Set(fb.pend)].map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`
@@ -4824,14 +4824,15 @@ function fbConfereTamanho(){   // avisa se o texto não coube na etiqueta no tam
 }
 function fabricacao(){
   const c=rotCfg(),comFicha=db.produtos.filter(p=>fichaDe(p.id)).sort((a,b)=>a.nome.localeCompare(b.nome));
+  const optsFab=sel=>'<option value="">Escolha…</option>'+TIPOS.map(([k,,pl])=>{const ps=db.produtos.filter(p=>tipoDe(p)===k).sort((a,b)=>a.nome.localeCompare(b.nome));return ps.length?`<optgroup label="${pl}">${ps.map(p=>`<option value="${p.id}" ${sel===p.id?'selected':''}>${esc(p.nome)}${fichaDe(p.id)?'':' (sem ficha)'}</option>`).join('')}</optgroup>`:''}).join('');
   const pendCfg=rotPendCfg(),fab=fb.data||hojeLocal();
   const campo=(k,rot,ph,full)=>`<div${full?' style="grid-column:1/-1"':''}><label>${rot}</label><input value="${esc(c[k])}" placeholder="${esc(ph||'')}" onchange="setRot('${k}',this.value)"></div>`;
   const ver=(fb.ver||[]).map(id=>db.lotes.find(l=>l.id===id)).filter(Boolean);
   const hist=[...db.lotes].sort((a,b)=>b.fab.localeCompare(a.fab)||b.lote.localeCompare(a.lote));
   return `
   ${ver.length?`<div class="card" id="fb_prev"><h2>Etiquetas geradas</h2>
-    <p class="mut">Tamanho real na tela (${c.larg} × ${c.alt} mm). Imprime uma etiqueta por frasco.</p><div id="fb_aviso"></div>
-    ${ver.map(l=>`<div style="margin:12px 0"><p><b>Lote ${esc(l.lote)}</b> · ${esc(l.produto)} · ${l.qtd} frasco(s) · Fab. ${brData(l.fab)} · Val. ${brData(l.val)}</p>${etiquetaHtml(l,fb.modeloVer||fb.modelo)}</div>`).join('')}
+    <p class="mut">Tamanho real na tela (${c.larg} × ${c.alt} mm). Imprime uma etiqueta por unidade.</p><div id="fb_aviso"></div>
+    ${ver.map(l=>`<div style="margin:12px 0"><p><b>Lote ${esc(l.lote)}</b> · ${esc(l.produto)} · ${l.qtd} ${/sabonete/i.test(l.funcao)?'barra(s)':'frasco(s)'} · Fab. ${brData(l.fab)} · Val. ${brData(l.val)}</p>${etiquetaHtml(l,fb.modeloVer||fb.modelo)}</div>`).join('')}
     <div class="row"><button class="b" onclick="imprimeEtiquetas(fb.ver,fb.modeloVer||fb.modelo)">Imprimir ${ver.reduce((s,l)=>s+l.qtd,0)} etiqueta(s)</button>
     <button class="b s" onclick="fbJpg(fb.ver,fb.modeloVer||fb.modelo)">Baixar JPG${ver.length>1?' ('+ver.length+')':''}</button>
     <button class="b s" onclick="fb.modeloVer=(fb.modeloVer||fb.modelo)==='lote'?'completa':'lote';render()">Ver modelo ${(fb.modeloVer||fb.modelo)==='lote'?'completo':'só lote e datas'}</button>
@@ -4854,17 +4855,17 @@ function fabricacao(){
       <div><label>Modelo da etiqueta</label><select onchange="fb.modelo=this.value"><option value="completa" ${fb.modelo==='completa'?'selected':''}>Completa (os 9 itens)</option><option value="lote" ${fb.modelo==='lote'?'selected':''}>Pequena: só lote e datas</option></select></div>
     </div>
     ${fb.linhas.map((l,i)=>`<div class="row" style="margin-bottom:8px;align-items:flex-end">
-      <div style="flex:1;min-width:180px"><label>${i?'':'Perfume'}</label><select onchange="fbSet(${i},'pid',this.value)"><option value="">Escolha…</option>${comFicha.map(p=>`<option value="${p.id}" ${l.pid===p.id?'selected':''}>${esc(p.nome)}</option>`).join('')}</select></div>
-      <div style="width:110px"><label>${i?'':'Frascos'}</label><input inputmode="numeric" value="${esc(l.qtd)}" oninput="fbSet(${i},'qtd',this.value)"></div>
+      <div style="flex:1;min-width:180px"><label>${i?'':'Produto'}</label><select onchange="fbSet(${i},'pid',this.value)">${optsFab(l.pid)}</select></div>
+      <div style="width:110px"><label>${i?'':'Quantidade'}</label><input inputmode="numeric" value="${esc(l.qtd)}" oninput="fbSet(${i},'qtd',this.value)"></div>
       <button class="b d sm" title="Remover" onclick="fbDelLinha(${i})">✕</button></div>`).join('')}
-    <div class="row"><button class="b s" onclick="fbAddLinha()">+ Outro perfume</button></div>
-    ${comFicha.length?'':'<p class="mut">Nenhum produto tem ficha técnica ainda. Crie a ficha em Produtos para poder fabricar.</p>'}
+    <div class="row"><button class="b s" onclick="fbAddLinha()">+ Outro produto</button></div>
+    ${comFicha.length?'<p class="mut" style="font-size:12px">Perfumes, body splash e sabonetes. Produto marcado “(sem ficha)” precisa de ficha técnica em Produtos antes de gerar a etiqueta.</p>':'<p class="mut">Nenhum produto tem ficha técnica ainda. Crie a ficha em Produtos para poder fabricar.</p>'}
     <div id="fb_pend" style="margin-top:12px"></div>
     <div class="row"><button class="b" id="fb_gera" onclick="fbGera()" disabled>Gerar lotes e etiquetas</button></div>
     <p class="mut" style="font-size:12px">Cada perfume vira um lote próprio (AAMMDD-NN). Só gera etiqueta e histórico; não mexe no estoque.</p></div>
   <div class="card"><h2>Lotes gerados (${hist.length})</h2>
-    <div class="tw"><table class="rt"><tr><th>Lote</th><th>Produto</th><th class="n">Frascos</th><th>Fabricação</th><th>Validade</th><th></th></tr>
-    ${hist.map(l=>`<tr><td class="ttl"><b>${esc(l.lote)}</b></td><td data-l="Produto">${esc(l.produto)}</td><td class="n" data-l="Frascos">${l.qtd}</td><td data-l="Fabricação">${brData(l.fab)}</td><td data-l="Validade">${brData(l.val)}</td>
+    <div class="tw"><table class="rt"><tr><th>Lote</th><th>Produto</th><th class="n">Qtd.</th><th>Fabricação</th><th>Validade</th><th></th></tr>
+    ${hist.map(l=>`<tr><td class="ttl"><b>${esc(l.lote)}</b></td><td data-l="Produto">${esc(l.produto)}</td><td class="n" data-l="Qtd.">${l.qtd}</td><td data-l="Fabricação">${brData(l.fab)}</td><td data-l="Validade">${brData(l.val)}</td>
       <td class="n act"><button class="b s sm" onclick="fbVer([${l.id}])">Etiqueta</button><button class="b d sm" onclick="fbApaga(${l.id})">✕</button></td></tr>`).join('')||'<tr><td colspan="6" class="mut">Nenhum lote gerado ainda.</td></tr>'}
     </table></div></div>`;
 }
