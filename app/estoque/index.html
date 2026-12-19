@@ -17,6 +17,7 @@
 <title>Aura Parfum · Estoque & Vendas</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="../../catalogo/notas.js"></script>
+<script src="sync.js"></script>
 <script>
 //---------------------------------------------------------------------
 //
@@ -2557,80 +2558,92 @@ d.clientes=d.clientes||[];d.config=d.config||{pix:''};d.movs=d.movs||[];d.seq=d.
 }
 function save(){registraLog();localStorage.setItem(KEY,JSON.stringify(db));if(user){localStorage.setItem(KEY+'_p','1');dirty=true;push()}}
 
-/* ---------- NUVEM (Supabase) ---------- */
+/* ---------- NUVEM (Supabase · uma linha por registro, veja sync.js) ---------- */
 const SB_URL='https://jkwyrctpegznkqnzdrpf.supabase.co';
 const SB_KEY='sb_publishable_M80206-r1J_x3fTTmVIt0w__eqH2Ab9';
 const sb=window.supabase?supabase.createClient(SB_URL,SB_KEY):null;
-let user=null,dono=null,base=null,ver=0,dirty=false,pushing=false,pendingRender=false;
+let user=null,dono=null,base=null,dirty=false,pushing=false,pendingRender=false,loteOk=false,perguntando=false;
 const setSt=t=>{const e=document.getElementById('st');if(e)e.textContent=t};
 const temDados=d=>d&&((d.produtos||[]).length||(d.vendas||[]).length||(d.clientes||[]).length);
-const vazio=()=>({produtos:[],vendas:[],movs:[],pagamentos:[],clientes:[],seq:1});
+const vazio=()=>({produtos:[],vendas:[],movs:[],pagamentos:[],clientes:[],encomendas:[],fornecedores:[],compras:[],log:[],config:{pix:''},seq:1});
+const clona=o=>JSON.parse(JSON.stringify(o));
+const pendente=()=>Sync.diff(base,db,dono).length>0;
 
 async function pull(init){
-  const {data,error}=await sb.from('app_state').select('data,version').eq('user_id',dono).maybeSingle();
-  if(error)throw error;
-  if(!data){
-    const {error:e2}=await sb.from('app_state').insert({user_id:dono,data:db,version:1});
-    if(e2)throw e2;ver=1;base=JSON.parse(JSON.stringify(db));dirty=false;marcaLog();return;
-  }
-  const nuvem=data.data&&data.data.produtos?data.data:vazio();
-  if(init&&localStorage.getItem(KEY+'_p')&&temDados(db)&&JSON.stringify(norm(JSON.parse(JSON.stringify(nuvem))))!==JSON.stringify(db)){
+  const nuvem=Object.assign(vazio(),await Sync.loadAll(sb,dono));
+  if(init&&localStorage.getItem(KEY+'_p')&&temDados(db)&&JSON.stringify(norm(clona(nuvem)))!==JSON.stringify(db)){
     baixa('json');toast('Havia alterações não enviadas neste aparelho: baixei uma cópia e usei os dados da nuvem');
   }
-  db=norm(nuvem);ver=data.version;base=JSON.parse(JSON.stringify(db));dirty=false;marcaLog();localStorage.removeItem(KEY+'_p');
+  base=clona(nuvem);db=norm(clona(nuvem));   // o que norm() acrescentar (ex.: clientes de vendas antigas) vira diferença a enviar
+  dirty=pendente();marcaLog();
+  if(!dirty)localStorage.removeItem(KEY+'_p');
   localStorage.setItem(KEY,JSON.stringify(db));
 }
 async function push(){
-  if(pushing||!dirty||!user)return;
+  if(pushing||!dirty||!user||perguntando)return;
   pushing=true;setSt('Salvando…');
   let again=false;
   try{
-    const snap=JSON.stringify(db);
-    const {data,error}=await sb.from('app_state')
-      .update({data:JSON.parse(snap),version:ver+1,updated_at:new Date().toISOString()})
-      .eq('user_id',dono).eq('version',ver).select('version');
-    if(error)throw error;
-    if(!data.length){ // outra pessoa salvou antes: junta o que ela fez com o que eu fiz e tenta de novo
-      const {data:c,error:e3}=await sb.from('app_state').select('data,version').eq('user_id',dono).maybeSingle();
-      if(e3||!c)throw e3||new Error('sem dados');
-      db=norm(mescla(base||c.data,db,c.data));ver=c.version;base=JSON.parse(JSON.stringify(c.data));marcaLog();
-      localStorage.setItem(KEY,JSON.stringify(db));again=true;render();
-    }else{
-      ver=data[0].version;base=JSON.parse(snap);dirty=JSON.stringify(db)!==snap;again=dirty;if(!dirty)localStorage.removeItem(KEY+'_p');setSt('✓ Sincronizado');
-    }
-  }catch(e){setSt('⚠ Sem conexão: alterações pendentes')}
-  pushing=false;if(again)push();
+    await Sync.push(sb,base,db,dono,{permiteLote:loteOk});
+    loteOk=false;
+    dirty=pendente();again=dirty;
+    if(!dirty){localStorage.removeItem(KEY+'_p');setSt('✓ Sincronizado')}
+  }catch(e){
+    if(e&&e.lote){setSt('⚠ Aguardando confirmação');pushing=false;confirmaLote(e.lote);return}
+    setSt('⚠ Sem conexão: alterações pendentes');
+  }
+  pushing=false;if(again)push();else if(reloadKeys.size)agendaReload();
 }
-function mescla(B,L,C){ // B = última versão sincronizada, L = minha, C = a da nuvem agora
-  const out=JSON.parse(JSON.stringify(C)),J=JSON.stringify;
-  ['produtos','vendas','movs','pagamentos','clientes','encomendas','fornecedores','compras','log'].forEach(k=>{
-    const b=new Map((B[k]||[]).map(x=>[x.id,x])),l=new Map((L[k]||[]).map(x=>[x.id,x])),res=new Map((C[k]||[]).map(x=>[x.id,x]));
-    l.forEach((x,id)=>{
-      const bx=b.get(id);
-      if(!bx){if(!res.has(id))res.set(id,x)}                       // criado por mim
-      else if(J(x)!==J(bx)&&res.has(id)){                          // alterado por mim: só os campos que mudei
-        const m={...res.get(id)};
-        Object.keys(x).forEach(f=>{if(J(x[f])!==J(bx[f]))m[f]=x[f]});
-        if(k==='produtos'&&typeof x.estoque==='number'&&typeof bx.estoque==='number')m.estoque=res.get(id).estoque+(x.estoque-bx.estoque); // estoque soma as duas movimentações
-        res.set(id,m);
-      }
-    });
-    b.forEach((bx,id)=>{if(!l.has(id))res.delete(id)});            // apagado por mim
-    out[k]=[...res.values()];
+// Apagar muitos registros de uma vez quase nunca é intencional (só ao restaurar backup): pede confirmação.
+async function confirmaLote(n){
+  perguntando=true;
+  if(confirm('Esta alteração apaga '+n+' registros de uma vez. Confirmar?\n\nOK = apagar · Cancelar = descartar a alteração e recarregar da nuvem.')){
+    loteOk=true;perguntando=false;push();
+  }else{
+    perguntando=false;dirty=false;localStorage.removeItem(KEY+'_p');
+    try{await pull(false);render();setSt('✓ Sincronizado');toast('Alteração descartada')}catch(e){setSt('⚠ Sem conexão: alterações pendentes')}
+  }
+}
+// Recarrega só as tabelas que mudaram em outro aparelho
+const reloadKeys=new Set();let reloadTimer=null;
+function agendaReload(k){
+  if(k)reloadKeys.add(k);
+  clearTimeout(reloadTimer);reloadTimer=setTimeout(recarrega,1200);
+}
+async function recarrega(){
+  if(!reloadKeys.size)return;
+  if(dirty||pushing){return}                       // push() chama de novo ao terminar
+  const keys=[...reloadKeys];reloadKeys.clear();
+  const novos={};
+  try{
+    for(const k of keys){
+      if(k==='config')novos.config=await Sync.loadConfig(sb,dono);
+      else novos[k]=await Sync.loadEntity(sb,Sync.BY_KEY[k],dono);
+    }
+  }catch(e){keys.forEach(k=>reloadKeys.add(k));return}
+  if(dirty||pushing){keys.forEach(k=>reloadKeys.add(k));return}   // o usuário mexeu enquanto buscávamos
+  let mudou=false;
+  keys.forEach(k=>{
+    if(JSON.stringify(novos[k])===JSON.stringify(base[k]))return;
+    mudou=true;db[k]=clona(novos[k]);base[k]=clona(novos[k]);
   });
-  if(J(L.config)!==J(B.config))out.config={...(C.config||{}),...L.config};
-  return out;
+  if(!mudou)return;
+  marcaLog();localStorage.setItem(KEY,JSON.stringify(db));
+  const a=document.activeElement;
+  if(a&&/INPUT|SELECT/.test(a.tagName))pendingRender=true;else render();
+  setSt('✓ Atualizado por outro aparelho');
 }
 function ouvir(){
-  sb.channel('app_state_'+dono).on('postgres_changes',
-    {event:'UPDATE',schema:'public',table:'app_state',filter:'user_id=eq.'+dono},p=>{
-      if(dirty||pushing||!p.new||p.new.version<=ver)return;
-      db=norm(p.new.data);ver=p.new.version;base=JSON.parse(JSON.stringify(p.new.data));marcaLog();localStorage.setItem(KEY,JSON.stringify(db));
-      const a=document.activeElement;
-      if(a&&/INPUT|SELECT/.test(a.tagName))pendingRender=true;else render();
-      setSt('✓ Atualizado por outro aparelho');
-    }).subscribe();
+  const tabelas=[];
+  Sync.ENT.forEach(e=>{tabelas.push(e.table);if(e.child)tabelas.push(e.child.table)});
+  tabelas.push('app_config');
+  const ch=sb.channel('aura_'+dono);
+  tabelas.forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t,filter:'owner_id=eq.'+dono},()=>{
+    const e=Sync.BY_TABLE[t];if(e)agendaReload(e.key);
+  }));
+  ch.subscribe();
   addEventListener('online',push);
+  addEventListener('focus',()=>{Sync.ENT.forEach(e=>reloadKeys.add(e.key));reloadKeys.add('config');agendaReload()});
   setInterval(push,15000);
 }
 async function sair(){
@@ -2647,7 +2660,7 @@ async function boot(){
     $('#app').innerHTML='<div class="card"><p>Sem conexão com a nuvem. Conecte-se à internet para abrir o app.</p><button class="b" onclick="boot()">Tentar de novo</button></div>';
     return;
   }
-  setSt('✓ Sincronizado');render();ouvir();carregaPre();carregaSug();carregaAv();carregaAv();
+  setSt(dirty?'Salvando…':'✓ Sincronizado');render();ouvir();if(dirty)push();carregaPre();carregaSug();carregaAv();carregaAv();
   addEventListener('focus',()=>{carregaPre();carregaSug();carregaAv()});
 }
 const $=s=>document.querySelector(s);
@@ -4474,7 +4487,7 @@ function restaura(f){
   r.onload=()=>{try{const d=JSON.parse(r.result);
     if(!Array.isArray(d.produtos)||!Array.isArray(d.vendas))throw 0;
     if(!confirm('Substituir todos os dados atuais pelo backup?'))return;
-    db=norm(d);save();toast('Backup restaurado');go('painel')}
+    loteOk=true;db=norm(d);save();toast('Backup restaurado');go('painel')}
     catch(e){toast('Arquivo inválido')}};
   r.readAsText(f);
 }
