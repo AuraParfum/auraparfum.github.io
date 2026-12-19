@@ -2699,7 +2699,7 @@ function optsProd(lista){
 function painel(){
   const mes=hoje().slice(0,7);
   const vm=db.vendas.filter(v=>v.data.startsWith(mes));
-  const fat=vm.reduce((s,v)=>s+v.total,0);
+  const fat=vm.reduce((s,v)=>s+rec(v),0);
   const lucro=vm.reduce((s,v)=>s+v.lucro,0);
   const valorEst=db.produtos.reduce((s,p)=>s+p.estoque*p.custo,0);
   const baixos=db.produtos.filter(p=>p.estoque<=p.minimo);
@@ -2709,11 +2709,11 @@ function painel(){
   const porGen={};
   vm.forEach(v=>v.itens.forEach(i=>{const g=(prod(i.pid)||{}).genero||'';const o=porGen[g]||(porGen[g]={qtd:0,val:0});o.qtd+=i.qtd;o.val+=i.preco*i.qtd}));
   const h=new Date().getHours(),sauda=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
-  const hojeV=db.vendas.filter(v=>v.data===hoje()),fatHoje=hojeV.reduce((s,v)=>s+v.total,0);
+  const hojeV=db.vendas.filter(v=>v.data===hoje()),fatHoje=hojeV.reduce((s,v)=>s+rec(v),0);
   // mês anterior, até o mesmo dia
   const dAtual=+hoje().slice(8),pm=new Date(+hoje().slice(0,4),+hoje().slice(5,7)-2,1),pmS=pm.getFullYear()+'-'+String(pm.getMonth()+1).padStart(2,'0');
   const pv=db.vendas.filter(v=>v.data.startsWith(pmS)&&+v.data.slice(8)<=dAtual);
-  const pfat=pv.reduce((s,v)=>s+v.total,0),plucro=pv.reduce((s,v)=>s+v.lucro,0);
+  const pfat=pv.reduce((s,v)=>s+rec(v),0),plucro=pv.reduce((s,v)=>s+v.lucro,0);
   const delta=(a,b)=>{if(!b)return '';const d=(a-b)/Math.abs(b)*100,c=Math.abs(d)<1?'eq':d>0?'up':'dn';return `<span class="dl ${c}">${d>0?'↑':d<0?'↓':'•'} ${Math.abs(d).toFixed(0)}% vs mês ant.</span>`};
   const kpi=(t,v,ic,extra)=>`<div class="kpi"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[ic]}</svg></span><small>${t}</small><b>${v}</b>${extra||''}</div>`;
   const cob=cobrarHoje(),rep=sugestaoRepo(),aviso=listaAviso();
@@ -3038,11 +3038,13 @@ function tilesHtml(){
   return lista.map(p=>{const no=(cart.find(i=>i.pid===p.id)||{}).qtd||0;
     return `<button class="tile" onclick="addCart(${p.id})">${no?`<span class="qty">${no}</span>`:''}${temFicha(p)?`<span class="tinfo" onclick="event.stopPropagation();fichaProd(${p.id})" role="button" aria-label="Ver ficha do perfume">i</span>`:''}${temFoto?`<span class="timg">${p.foto?`<img src="${esc(p.foto)}" loading="lazy" alt="">`:ICO_FOTO}</span>`:''}<b>${esc(p.nome)}</b>${tagGen(p.genero)}<span class="pr">${R(p.preco)}</span><small>${p.estoque-no} em estoque</small></button>`}).join('');
 }
+/* frete: o cliente paga (entra no total do Pix e do fiado), mas é repassado ao transportador, então não conta como faturamento nem lucro */
+const rec=v=>v.total-(v.frete||0);
 function venda(){
   const temEstoque=db.produtos.some(p=>p.estoque>0);
   const sub=cart.reduce((s,i)=>s+i.preco*i.qtd,0);
   const nItens=cart.reduce((s,i)=>s+i.qtd,0);
-  const tot=Math.max(0,sub-num(vf.desc));
+  const tot=Math.max(0,sub-num(vf.desc))+Math.max(0,num(vf.frete));
   return `
   <div class="card"><h2>Nova venda</h2>
   ${temEstoque?`<div class="chips">${[['','Todos'],...GEN].map(([k,n])=>`<button class="${vGen===k?'on':''}" onclick="vGen='${k}';render()">${n}</button>`).join('')}</div>
@@ -3064,12 +3066,13 @@ function venda(){
     </div>
     <div><label>Pagamento</label><select id="v_pg" onchange="vf.pg=this.value;render()">${PAGTOS.map(x=>`<option ${vf.pg===x?'selected':''}>${x}</option>`).join('')}</select></div>
     <div><label>Desconto (R$)</label><input id="v_desc" inputmode="decimal" value="${esc(vf.desc)}" oninput="vf.desc=this.value;totalVenda()"></div>
+    <div><label>Frete (R$)</label><input id="v_frete" inputmode="decimal" placeholder="0,00" value="${esc(vf.frete||'')}" oninput="vf.frete=this.value;totalVenda()"></div>
     <div><label>Data</label><input id="v_data" type="date" value="${vf.data||hoje()}" onchange="vf.data=this.value"></div>
   </div>
   ${vf.pg==='Fiado'?`<div class="grid" style="margin-top:10px"><div><label>Parcelas</label><select id="v_parc" onchange="vf.parc=+this.value;render()">${[1,2,3,4,5,6,8,10,12].map(n=>`<option value="${n}" ${(vf.parc||1)===n?'selected':''}>${n===1?'À vista na data (1x)':n+'x (mensais)'}</option>`).join('')}</select></div>
     <div><label>${(vf.parc||1)>1?'Vencimento da 1ª parcela':'Vencimento'}</label><input id="v_venc" type="date" value="${vf.venc1||addDias(vf.data||hoje(),db.config.prazoFiado??30)}" onchange="vf.venc1=this.value;render()"></div></div>
     <p class="mut" style="font-size:12px;margin:6px 0 0">${resumoParc(tot)}</p>`:''}
-  <p class="total">Total <b id="v_tot">${R(tot)}</b></p>
+  <p class="total">Total <b id="v_tot">${R(tot)}</b></p><p class="mut" id="v_det" style="font-size:12px;margin:-8px 0 12px">${detVenda()}</p>
   <div class="row" style="gap:10px"><button class="b big" onclick="fechaVenda()" style="flex:1">Finalizar venda</button><button class="b s big" onclick="pixVenda()" style="flex:0 0 auto">QR Pix</button></div>`
   :'<p class="mut">Toque nos perfumes acima para montar a venda.</p>'}</div>
   ${cart.length?`<div class="cartbar" onclick="document.getElementById('cart').scrollIntoView({behavior:'smooth'})"><span>${nItens} ${nItens>1?'itens':'item'} · <b>${R(sub)}</b></span><span>Ver carrinho ›</span></div><div class="mobsp"></div>`:''}`;
@@ -3100,14 +3103,19 @@ function qtd(x,d){
   else i.qtd=n;
   render();
 }
+function detVenda(){
+  const sub=cart.reduce((s,i)=>s+i.preco*i.qtd,0),d=Math.min(sub,Math.max(0,num(vf.desc))),f=Math.max(0,num(vf.frete));
+  return f>0?`Perfumes ${R(sub-d)} + frete ${R(f)} (o frete não entra no faturamento nem no lucro)`:'';
+}
 function totalVenda(){
   const sub=cart.reduce((s,i)=>s+i.preco*i.qtd,0);
-  $('#v_tot').textContent=R(Math.max(0,sub-num(vf.desc)));
+  $('#v_tot').textContent=R(Math.max(0,sub-num(vf.desc))+Math.max(0,num(vf.frete)));
+  const d=$('#v_det');if(d)d.textContent=detVenda();
 }
 function fechaVenda(){
   const sub=cart.reduce((s,i)=>s+i.preco*i.qtd,0);
   if($('#v_pg').value==='Fiado'&&!$('#v_cli').value.trim()){toast('Informe o cliente para vender fiado');return}
-  const desc=Math.min(sub,Math.max(0,num($('#v_desc').value)));
+  const desc=Math.min(sub,Math.max(0,num($('#v_desc').value))),frete=Math.max(0,num($('#v_frete').value));
   const nomeCli=$('#v_cli').value.trim(),telCli=($('#v_tel')||{value:''}).value.trim();
   const jaExiste=db.clientes.some(c=>ckey(c.nome)===ckey(nomeCli));
   if(modoCli()==='existente'&&nomeCli&&!jaExiste){toast('Cliente não encontrado. Escolha da lista ou use “+ Cliente novo”');return}
@@ -3121,13 +3129,13 @@ function fechaVenda(){
   itens.forEach(i=>{prod(i.pid).estoque-=i.qtd});
   if(nomeCli&&!jaExiste)db.clientes.push({id:uid(),nome:nomeCli,tel:telCli,obs:''});
   db.vendas.push({id:uid(),data:$('#v_data').value||hoje(),cliente:ex_nome(nomeCli),pagto:$('#v_pg').value,
-    itens,desconto:desc,total:sub-desc,lucro:sub-desc-custo,fiado:$('#v_pg').value==='Fiado',...($('#v_pg').value==='Fiado'?{parcelas:geraParcelas(sub-desc,vf.parc||1,($('#v_venc')||{}).value||addDias($('#v_data').value||hoje(),db.config.prazoFiado??30))}:{})});
+    itens,desconto:desc,...(frete>0?{frete}:{}),total:sub-desc+frete,lucro:sub-desc-custo,fiado:$('#v_pg').value==='Fiado',...($('#v_pg').value==='Fiado'?{parcelas:geraParcelas(sub-desc+frete,vf.parc||1,($('#v_venc')||{}).value||addDias($('#v_data').value||hoje(),db.config.prazoFiado??30))}:{})});
   const enc=db.encomendas.find(e=>e.id===vf.enc&&e.status!=='entregue');
   if(enc&&ckey(enc.cliente)===ckey(nomeCli)){
     enc.itens.forEach(i=>{if(!i.ok&&i.pid&&itens.some(v=>v.pid===i.pid))i.ok=true});
     fechaPedido(enc);
   }
-  cart=[];vf={cli:'',pg:'Pix',desc:'0',data:''};save();toast('Venda registrada ✓');go('vendas');
+  cart=[];vf={cli:'',pg:'Pix',desc:'0',frete:'',data:''};save();toast('Venda registrada ✓');go('vendas');
 }
 
 /* ---------- ENCOMENDAS ---------- */
@@ -3278,7 +3286,7 @@ function vendasTabela(){
   <tr><th>Data</th><th>Cliente</th><th>Itens</th><th>Pgto</th><th class="n">Total</th><th class="n">Lucro</th><th></th></tr>
   ${vs.map(v=>`<tr><td class="ttl">${v.data.split('-').reverse().join('/')} <span class="mut mobonly">· ${esc(v.cliente)||'sem cliente'}</span></td><td class="dsk">${esc(v.cliente)||'—'}</td>
     <td data-l="Itens" class="itens">${v.itens.map(i=>`${i.qtd}× ${esc(i.nome)}`).join('<br>')}</td><td data-l="Pagamento">${esc(v.pagto)}${v.fiado?' <span class="tag low">a receber</span>':''}</td>
-    <td class="n" data-l="Total"><b>${R(v.total)}</b></td><td class="n" data-l="Lucro">${R(v.lucro)}</td>
+    <td class="n" data-l="Total"><b>${R(v.total)}</b>${v.frete?`<br><span class="mut" style="font-size:11px;font-weight:400">com frete ${R(v.frete)}</span>`:''}</td><td class="n" data-l="Lucro">${R(v.lucro)}</td>
     <td class="n act"><button class="b d sm" onclick="estorna(${v.id})">Estornar</button></td></tr>`).join('')||`<tr><td colspan="7" class="mut">${q?'Nenhuma venda deste cliente.':'Nenhuma venda ainda.'}</td></tr>`}
   </table></div>`;
 }
@@ -3322,7 +3330,7 @@ const fmtK=v=>v>=10000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1}
 const fmtRs=v=>'R$ '+Math.round(v).toLocaleString('pt-BR');
 function niceMax(v){if(v<=0)return 100;const e=Math.pow(10,Math.floor(Math.log10(v))),f=v/e;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e}
 const metaFat=()=>+((db.config.meta||{}).fat)||0;
-function totMes(m){const vs=db.vendas.filter(v=>v.data.startsWith(m));const fat=vs.reduce((s,v)=>s+v.total,0),lucro=vs.reduce((s,v)=>s+v.lucro,0);return {m,fat,lucro,custo:fat-lucro,n:vs.length}}
+function totMes(m){const vs=db.vendas.filter(v=>v.data.startsWith(m));const fat=vs.reduce((s,v)=>s+rec(v),0),lucro=vs.reduce((s,v)=>s+v.lucro,0);return {m,fat,lucro,custo:fat-lucro,n:vs.length}}
 function metaHtml(){
   const m=hoje().slice(0,7),t=totMes(m),meta=metaFat(),dim=new Date(+m.slice(0,4),+m.slice(5),0).getDate(),dia=+hoje().slice(8);
   const pct=meta?Math.min(100,t.fat/meta*100):0,resta=Math.max(0,dim-dia),falta=Math.max(0,meta-t.fat),proj=dia?t.fat/dia*dim:0;
@@ -3382,7 +3390,7 @@ function vzTipMes(ev,i){const x=VZm[i];vzMostra(ev,MES_ABR[+x.m.slice(5)-1]+'/'+
 let VZd=null;
 function acumuladoHtml(){
   const m=hoje().slice(0,7),dim=new Date(+m.slice(0,4),+m.slice(5),0).getDate(),dia=+hoje().slice(8),meta=metaFat();
-  const porDia=Array(dim+1).fill(0);db.vendas.filter(v=>v.data.startsWith(m)).forEach(v=>{porDia[+v.data.slice(8)]+=v.total});
+  const porDia=Array(dim+1).fill(0);db.vendas.filter(v=>v.data.startsWith(m)).forEach(v=>{porDia[+v.data.slice(8)]+=rec(v)});
   const acum=[];let s=0;for(let d=1;d<=dia;d++){s+=porDia[d];acum.push(s)}
   VZd={m,dim,dia,meta,acum,porDia};
   if(!acum[acum.length-1])return '';
@@ -4060,8 +4068,8 @@ async function copiaPix(){
   catch(e){const r=document.createRange();r.selectNodeContents(document.getElementById('pix_cod'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);toast('Selecionado: toque em copiar')}
 }
 function pixVenda(){
-  const sub=cart.reduce((s,i)=>s+i.preco*i.qtd,0),desc=Math.min(sub,Math.max(0,num(vf.desc)));
-  mostraPix(sub-desc,'Pagar com Pix');
+  const sub=cart.reduce((s,i)=>s+i.preco*i.qtd,0),desc=Math.min(sub,Math.max(0,num(vf.desc))),frete=Math.max(0,num(vf.frete));
+  mostraPix(sub-desc+frete,'Pagar com Pix');
 }
 function emAberto(c){ // abate os pagamentos das compras mais antigas primeiro
   let pago=c.pago;const out=[];
@@ -4153,8 +4161,8 @@ async function carregaFin(){
 function resumoFin(m){
   const vs=db.vendas.filter(v=>v.data.startsWith(m)),ls=finTodos().filter(l=>l.data.startsWith(m));
   const soma=a=>a.reduce((n,x)=>n+x,0);
-  const fat=soma(vs.map(v=>v.total)),lucro=soma(vs.map(v=>v.lucro)),custo=fat-lucro;
-  const aVista=soma(vs.filter(v=>!v.fiado).map(v=>v.total)),fiadoMes=soma(vs.filter(v=>v.fiado).map(v=>v.total));
+  const fat=soma(vs.map(v=>rec(v))),lucro=soma(vs.map(v=>v.lucro)),custo=fat-lucro;
+  const aVista=soma(vs.filter(v=>!v.fiado).map(v=>rec(v))),fiadoMes=soma(vs.filter(v=>v.fiado).map(v=>rec(v)));
   const recFiado=soma(db.pagamentos.filter(p=>p.data.startsWith(m)).map(p=>p.valor));
   const outrasEnt=soma(ls.filter(l=>l.tipo==='entrada').map(l=>l.valor));
   const saidas=ls.filter(l=>l.tipo==='saida'),totSaidas=soma(saidas.map(l=>l.valor));
@@ -4234,7 +4242,7 @@ function relatorioHtml(per){ // per = 'YYYY-MM' (mês) ou 'YYYY' (ano inteiro)
   ${x.porCat.length?`<h3>Saídas por categoria</h3><table class="rel-t">${x.porCat.map(([k,v])=>lin(esc(k),R(v))).join('')}</table>`:''}
   <h3>Vendas do período (${vs.length})</h3>
   ${vs.length?`<table class="rel-g"><tr><th>Data</th><th>Cliente</th><th>Itens</th><th>Pgto</th><th class="n">Total</th><th class="n">Lucro</th></tr>
-    ${vs.map(v=>`<tr><td>${d(v.data)}</td><td>${esc(v.cliente)||'—'}</td><td>${v.itens.map(i=>i.qtd+'× '+esc(i.nome)).join(', ')}</td><td>${esc(v.pagto)}</td><td class="n">${R(v.total)}</td><td class="n">${R(v.lucro)}</td></tr>`).join('')}
+    ${vs.map(v=>`<tr><td>${d(v.data)}</td><td>${esc(v.cliente)||'—'}</td><td>${v.itens.map(i=>i.qtd+'× '+esc(i.nome)).join(', ')}</td><td>${esc(v.pagto)}</td><td class="n">${R(rec(v))}</td><td class="n">${R(v.lucro)}</td></tr>`).join('')}
     <tr class="tot"><td colspan="4">Total</td><td class="n">${R(x.fat)}</td><td class="n">${R(x.lucro)}</td></tr></table>`:'<p class="rel-nota">Nenhuma venda no período.</p>'}
   <h3>Lançamentos do período (${ls.length})</h3>
   ${ls.length?`<table class="rel-g"><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class="n">Valor</th></tr>
@@ -4454,8 +4462,8 @@ function baixa(t){
   if(t==='json')return dl(`aura-backup-${hoje()}.json`,JSON.stringify(db,null,1),'application/json');
   const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
   let rows;
-  if(t==='vendas'){rows=[['Data','Cliente','Pagamento','Itens','Desconto','Total','Lucro'],
-    ...db.vendas.map(v=>[v.data,v.cliente,v.pagto,v.itens.map(i=>`${i.qtd}x ${i.nome}`).join(' | '),v.desconto,v.total,v.lucro])]}
+  if(t==='vendas'){rows=[['Data','Cliente','Pagamento','Itens','Desconto','Frete','Total','Lucro'],
+    ...db.vendas.map(v=>[v.data,v.cliente,v.pagto,v.itens.map(i=>`${i.qtd}x ${i.nome}`).join(' | '),v.desconto,v.frete||0,v.total,v.lucro])]}
   else{rows=[['Produto','Gênero','Marca','ml','Custo','Preço','Estoque','Mínimo'],
     ...db.produtos.map(p=>[p.nome,genNome(p.genero),p.marca,p.ml,p.custo,p.preco,p.estoque,p.minimo])]}
   dl(`aura-${t}-${hoje()}.csv`,'﻿'+rows.map(r=>r.map(q).join(';')).join('\n'),'text/csv');
