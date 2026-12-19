@@ -17,6 +17,7 @@
 <title>Aura Parfum · Estoque & Vendas</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="../../catalogo/notas.js"></script>
+<script src="sync.js"></script>
 <script>
 //---------------------------------------------------------------------
 //
@@ -2390,6 +2391,15 @@ button.sm small{opacity:.7}
 .prl{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}.prl .a{flex:1;min-width:150px}.prl:first-of-type{border-top:0}
 .fintab .tot td{font-weight:700;border-top:2px solid var(--gold)}
 #relatorio{display:none}
+.ftr{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;align-items:end;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:#fffdf9}
+.ftr .w2{grid-column:span 2}
+.ftr>button{justify-self:end;align-self:center;width:auto;min-width:40px}
+.ftc b{text-align:right}
+.ftc{display:grid;grid-template-columns:auto auto;gap:2px 8px;font-size:13px;align-self:center}
+.ftk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+.ftk>div{background:#f6f2ec;border-radius:12px;padding:12px}
+.ftk b{display:block;font-size:20px;color:var(--gold-d)}
+.ftw{background:#fdecea;color:#b3392f;border-radius:10px;padding:8px 12px;margin:8px 0;font-size:14px}
 @media print{
   @page{size:A4;margin:14mm}
   body>*:not(#relatorio){display:none!important}
@@ -2537,7 +2547,7 @@ function load(){
   return {produtos:[],vendas:[],movs:[],pagamentos:[],clientes:[],fornecedores:[],compras:[],config:{pix:''},seq:1};
 }
 function norm(d){
-  d.pagamentos=d.pagamentos||[];d.encomendas=d.encomendas||[];d.log=d.log||[];d.fornecedores=d.fornecedores||[];d.compras=d.compras||[];
+  d.pagamentos=d.pagamentos||[];d.fichas=d.fichas||[];d.encomendas=d.encomendas||[];d.log=d.log||[];d.fornecedores=d.fornecedores||[];d.compras=d.compras||[];
   if(d.encomendas.some(e=>!e.itens)){
     const ck=n=>String(n||'').trim().toLowerCase(),out=[];
     d.encomendas.forEach(e=>{
@@ -2557,80 +2567,92 @@ d.clientes=d.clientes||[];d.config=d.config||{pix:''};d.movs=d.movs||[];d.seq=d.
 }
 function save(){registraLog();localStorage.setItem(KEY,JSON.stringify(db));if(user){localStorage.setItem(KEY+'_p','1');dirty=true;push()}}
 
-/* ---------- NUVEM (Supabase) ---------- */
+/* ---------- NUVEM (Supabase · uma linha por registro, veja sync.js) ---------- */
 const SB_URL='https://jkwyrctpegznkqnzdrpf.supabase.co';
 const SB_KEY='sb_publishable_M80206-r1J_x3fTTmVIt0w__eqH2Ab9';
 const sb=window.supabase?supabase.createClient(SB_URL,SB_KEY):null;
-let user=null,dono=null,base=null,ver=0,dirty=false,pushing=false,pendingRender=false;
+let user=null,dono=null,base=null,dirty=false,pushing=false,pendingRender=false,loteOk=false,perguntando=false;
 const setSt=t=>{const e=document.getElementById('st');if(e)e.textContent=t};
 const temDados=d=>d&&((d.produtos||[]).length||(d.vendas||[]).length||(d.clientes||[]).length);
-const vazio=()=>({produtos:[],vendas:[],movs:[],pagamentos:[],clientes:[],seq:1});
+const vazio=()=>({fichas:[],produtos:[],vendas:[],movs:[],pagamentos:[],clientes:[],encomendas:[],fornecedores:[],compras:[],log:[],config:{pix:''},seq:1});
+const clona=o=>JSON.parse(JSON.stringify(o));
+const pendente=()=>Sync.diff(base,db,dono).length>0;
 
 async function pull(init){
-  const {data,error}=await sb.from('app_state').select('data,version').eq('user_id',dono).maybeSingle();
-  if(error)throw error;
-  if(!data){
-    const {error:e2}=await sb.from('app_state').insert({user_id:dono,data:db,version:1});
-    if(e2)throw e2;ver=1;base=JSON.parse(JSON.stringify(db));dirty=false;marcaLog();return;
-  }
-  const nuvem=data.data&&data.data.produtos?data.data:vazio();
-  if(init&&localStorage.getItem(KEY+'_p')&&temDados(db)&&JSON.stringify(norm(JSON.parse(JSON.stringify(nuvem))))!==JSON.stringify(db)){
+  const nuvem=Object.assign(vazio(),await Sync.loadAll(sb,dono));
+  if(init&&localStorage.getItem(KEY+'_p')&&temDados(db)&&JSON.stringify(norm(clona(nuvem)))!==JSON.stringify(db)){
     baixa('json');toast('Havia alterações não enviadas neste aparelho: baixei uma cópia e usei os dados da nuvem');
   }
-  db=norm(nuvem);ver=data.version;base=JSON.parse(JSON.stringify(db));dirty=false;marcaLog();localStorage.removeItem(KEY+'_p');
+  base=clona(nuvem);db=norm(clona(nuvem));   // o que norm() acrescentar (ex.: clientes de vendas antigas) vira diferença a enviar
+  dirty=pendente();marcaLog();
+  if(!dirty)localStorage.removeItem(KEY+'_p');
   localStorage.setItem(KEY,JSON.stringify(db));
 }
 async function push(){
-  if(pushing||!dirty||!user)return;
+  if(pushing||!dirty||!user||perguntando)return;
   pushing=true;setSt('Salvando…');
   let again=false;
   try{
-    const snap=JSON.stringify(db);
-    const {data,error}=await sb.from('app_state')
-      .update({data:JSON.parse(snap),version:ver+1,updated_at:new Date().toISOString()})
-      .eq('user_id',dono).eq('version',ver).select('version');
-    if(error)throw error;
-    if(!data.length){ // outra pessoa salvou antes: junta o que ela fez com o que eu fiz e tenta de novo
-      const {data:c,error:e3}=await sb.from('app_state').select('data,version').eq('user_id',dono).maybeSingle();
-      if(e3||!c)throw e3||new Error('sem dados');
-      db=norm(mescla(base||c.data,db,c.data));ver=c.version;base=JSON.parse(JSON.stringify(c.data));marcaLog();
-      localStorage.setItem(KEY,JSON.stringify(db));again=true;render();
-    }else{
-      ver=data[0].version;base=JSON.parse(snap);dirty=JSON.stringify(db)!==snap;again=dirty;if(!dirty)localStorage.removeItem(KEY+'_p');setSt('✓ Sincronizado');
-    }
-  }catch(e){setSt('⚠ Sem conexão: alterações pendentes')}
-  pushing=false;if(again)push();
+    await Sync.push(sb,base,db,dono,{permiteLote:loteOk});
+    loteOk=false;
+    dirty=pendente();again=dirty;
+    if(!dirty){localStorage.removeItem(KEY+'_p');setSt('✓ Sincronizado')}
+  }catch(e){
+    if(e&&e.lote){setSt('⚠ Aguardando confirmação');pushing=false;confirmaLote(e.lote);return}
+    setSt('⚠ Sem conexão: alterações pendentes');
+  }
+  pushing=false;if(again)push();else if(reloadKeys.size)agendaReload();
 }
-function mescla(B,L,C){ // B = última versão sincronizada, L = minha, C = a da nuvem agora
-  const out=JSON.parse(JSON.stringify(C)),J=JSON.stringify;
-  ['produtos','vendas','movs','pagamentos','clientes','encomendas','fornecedores','compras','log'].forEach(k=>{
-    const b=new Map((B[k]||[]).map(x=>[x.id,x])),l=new Map((L[k]||[]).map(x=>[x.id,x])),res=new Map((C[k]||[]).map(x=>[x.id,x]));
-    l.forEach((x,id)=>{
-      const bx=b.get(id);
-      if(!bx){if(!res.has(id))res.set(id,x)}                       // criado por mim
-      else if(J(x)!==J(bx)&&res.has(id)){                          // alterado por mim: só os campos que mudei
-        const m={...res.get(id)};
-        Object.keys(x).forEach(f=>{if(J(x[f])!==J(bx[f]))m[f]=x[f]});
-        if(k==='produtos'&&typeof x.estoque==='number'&&typeof bx.estoque==='number')m.estoque=res.get(id).estoque+(x.estoque-bx.estoque); // estoque soma as duas movimentações
-        res.set(id,m);
-      }
-    });
-    b.forEach((bx,id)=>{if(!l.has(id))res.delete(id)});            // apagado por mim
-    out[k]=[...res.values()];
+// Apagar muitos registros de uma vez quase nunca é intencional (só ao restaurar backup): pede confirmação.
+async function confirmaLote(n){
+  perguntando=true;
+  if(confirm('Esta alteração apaga '+n+' registros de uma vez. Confirmar?\n\nOK = apagar · Cancelar = descartar a alteração e recarregar da nuvem.')){
+    loteOk=true;perguntando=false;push();
+  }else{
+    perguntando=false;dirty=false;localStorage.removeItem(KEY+'_p');
+    try{await pull(false);render();setSt('✓ Sincronizado');toast('Alteração descartada')}catch(e){setSt('⚠ Sem conexão: alterações pendentes')}
+  }
+}
+// Recarrega só as tabelas que mudaram em outro aparelho
+const reloadKeys=new Set();let reloadTimer=null;
+function agendaReload(k){
+  if(k)reloadKeys.add(k);
+  clearTimeout(reloadTimer);reloadTimer=setTimeout(recarrega,1200);
+}
+async function recarrega(){
+  if(!reloadKeys.size)return;
+  if(dirty||pushing){return}                       // push() chama de novo ao terminar
+  const keys=[...reloadKeys];reloadKeys.clear();
+  const novos={};
+  try{
+    for(const k of keys){
+      if(k==='config')novos.config=await Sync.loadConfig(sb,dono);
+      else novos[k]=await Sync.loadEntity(sb,Sync.BY_KEY[k],dono);
+    }
+  }catch(e){keys.forEach(k=>reloadKeys.add(k));return}
+  if(dirty||pushing){keys.forEach(k=>reloadKeys.add(k));return}   // o usuário mexeu enquanto buscávamos
+  let mudou=false;
+  keys.forEach(k=>{
+    if(JSON.stringify(novos[k])===JSON.stringify(base[k]))return;
+    mudou=true;db[k]=clona(novos[k]);base[k]=clona(novos[k]);
   });
-  if(J(L.config)!==J(B.config))out.config={...(C.config||{}),...L.config};
-  return out;
+  if(!mudou)return;
+  marcaLog();localStorage.setItem(KEY,JSON.stringify(db));
+  const a=document.activeElement;
+  if(a&&/INPUT|SELECT/.test(a.tagName))pendingRender=true;else render();
+  setSt('✓ Atualizado por outro aparelho');
 }
 function ouvir(){
-  sb.channel('app_state_'+dono).on('postgres_changes',
-    {event:'UPDATE',schema:'public',table:'app_state',filter:'user_id=eq.'+dono},p=>{
-      if(dirty||pushing||!p.new||p.new.version<=ver)return;
-      db=norm(p.new.data);ver=p.new.version;base=JSON.parse(JSON.stringify(p.new.data));marcaLog();localStorage.setItem(KEY,JSON.stringify(db));
-      const a=document.activeElement;
-      if(a&&/INPUT|SELECT/.test(a.tagName))pendingRender=true;else render();
-      setSt('✓ Atualizado por outro aparelho');
-    }).subscribe();
+  const tabelas=[];
+  Sync.ENT.forEach(e=>{tabelas.push(e.table);if(e.child)tabelas.push(e.child.table)});
+  tabelas.push('app_config');
+  const ch=sb.channel('aura_'+dono);
+  tabelas.forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t,filter:'owner_id=eq.'+dono},()=>{
+    const e=Sync.BY_TABLE[t];if(e)agendaReload(e.key);
+  }));
+  ch.subscribe();
   addEventListener('online',push);
+  addEventListener('focus',()=>{Sync.ENT.forEach(e=>reloadKeys.add(e.key));reloadKeys.add('config');agendaReload()});
   setInterval(push,15000);
 }
 async function sair(){
@@ -2647,7 +2669,7 @@ async function boot(){
     $('#app').innerHTML='<div class="card"><p>Sem conexão com a nuvem. Conecte-se à internet para abrir o app.</p><button class="b" onclick="boot()">Tentar de novo</button></div>';
     return;
   }
-  setSt('✓ Sincronizado');render();ouvir();carregaPre();carregaSug();carregaAv();carregaAv();
+  setSt(dirty?'Salvando…':'✓ Sincronizado');render();ouvir();if(dirty)push();carregaPre();carregaSug();carregaAv();carregaAv();
   addEventListener('focus',()=>{carregaPre();carregaSug();carregaAv()});
 }
 const $=s=>document.querySelector(s);
@@ -2681,6 +2703,7 @@ function render(){
   if(!TABS.some(([k])=>k===tab))tab='painel';
   $('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg><span>${n}${k==='clientes'&&pre.length?` <b class="bdg">${pre.length}</b>`:''}${k==='sugestoes'&&sug.length?` <b class="bdg">${sug.length}</b>`:''}${k==='avaliacoes'&&avPend()?` <b class="bdg">${avPend()}</b>`:''}</span></button>`).join('');
   $('#app').innerHTML=({painel,produtos,venda,encomendas,vendas,clientes,fiado,despesas,compras,sugestoes,avaliacoes,historico,financas,dados})[tab]();
+  if(tab==='produtos'&&ftPid!==null)ftRecalc();   // preenche os números calculados da ficha técnica
 }
 function go(t){tab=t;if(t==='clientes')carregaPre();if(t==='sugestoes')carregaSug();if(t==='avaliacoes')carregaAv();if(t==='financas')finLoaded=false;if(t==='despesas')despLoaded=false;render();if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t)}
 
@@ -2802,6 +2825,7 @@ function cancelaProd(){editId=null;pend=null;rmFoto=false;render()}
 /* ---------- PRODUTOS ---------- */
 let editId=null;
 function produtos(){
+  if(ftPid!==null&&souDono())return fichaView();
   const p=editId?prod(editId):null;
   return `
   ${conf?confHtml():''}
@@ -2830,7 +2854,7 @@ function produtos(){
     <div style="grid-column:1/-1"><label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="f_pub" style="width:auto;margin:0" ${p?.publico===false?'':'checked'}> Mostrar no catálogo online</label></div>
     <div class="row"><button class="b">${p?'Salvar':'Adicionar'}</button>${p?'<button type="button" class="b s" onclick="cancelaProd()">Cancelar</button>':''}</div>
   </div></form></details>
-  <div class="card"><h2>Produtos (${db.produtos.length})</h2>
+  <div class="card"><h2>Produtos (${db.produtos.length})${souDono()?` <span class="mut" style="font-size:13px;font-weight:400">· fichas técnicas: ${db.produtos.filter(p=>fichaDe(p.id)).length} de ${db.produtos.length}</span>`:''}</h2>
   <div class="chips">${[['','Todos'],...GEN].map(([k,n])=>`<button class="${fGen===k?'on':''}" onclick="fGen='${k}';render()">${n} <small>${db.produtos.filter(p=>!k||p.genero===k).length}</small></button>`).join('')}${db.produtos.some(p=>!GEN.some(x=>x[0]===p.genero))?`<button class="${fGen==='nd'?'on':''}" onclick="fGen='nd';render()">Sem gênero <small>${db.produtos.filter(p=>!GEN.some(x=>x[0]===p.genero)).length}</small></button>`:''}</div>
   <div class="tw"><table class="rt g2">
   <tr><th>Produto</th><th class="n">Custo</th><th class="n">Preço</th><th class="n">Margem</th><th class="n">Estoque</th><th></th></tr>
@@ -2842,6 +2866,7 @@ function produtos(){
       <button class="b s sm" onclick="entrada(${p.id})">+ Entrada</button>
       ${p.estoque>0?`<button class="b s sm" onclick="saidaForm(${p.id})">− Saída</button>`:''}
       <button class="b s sm" onclick="editaProd(${p.id})">Editar</button>
+      ${souDono()?`<button class="b s sm" onclick="abreFicha(${p.id})">${fichaDe(p.id)?'Ficha':'+ Ficha'}</button>`:''}
       <button class="b d sm" onclick="delProd(${p.id})">✕</button></td></tr>`}).join('')||'<tr><td colspan="6" class="mut">Nenhum produto cadastrado.</td></tr>'}
   </table></div></div>
   ${conf?'':confHtml()}
@@ -3004,7 +3029,7 @@ function ajustesHtml(){
 function delProd(id){
   const p=prod(id);
   if(!confirm(`Excluir "${p.nome}"? O histórico de vendas é mantido.`))return;
-  db.produtos=db.produtos.filter(x=>x.id!==id);save();render();
+  db.produtos=db.produtos.filter(x=>x.id!==id);db.fichas=db.fichas.filter(f=>f.pid!==id);save();render();
   apagaFoto(p.fotoPath);
 }
 
@@ -4474,10 +4499,178 @@ function restaura(f){
   r.onload=()=>{try{const d=JSON.parse(r.result);
     if(!Array.isArray(d.produtos)||!Array.isArray(d.vendas))throw 0;
     if(!confirm('Substituir todos os dados atuais pelo backup?'))return;
-    db=norm(d);save();toast('Backup restaurado');go('painel')}
+    loteOk=true;db=norm(d);save();toast('Backup restaurado');go('painel')}
     catch(e){toast('Arquivo inválido')}};
   r.readAsText(f);
 }
+/* ---------- FICHA TÉCNICA (fórmula de produção · só a conta dona) ---------- */
+// Uma ficha por produto: ingredientes (com preço de compra), embalagem e modo de preparo.
+// O custo por unidade sai da ficha; o botão "Usar como custo do produto" leva esse valor ao cadastro.
+const FT_CATS=[['essencia','Essência / fragrância'],['alcool','Álcool'],['agua','Água'],['fixador','Fixador'],['aditivo','Aditivo (glicerina, hidratante…)'],['visual','Corante / glitter'],['outro','Outro']];
+const FT_MOD={
+  perfume:{nome:'Perfume',ing:[['essencia','Essência'],['alcool','Álcool de cereais'],['fixador','Fixador']],emb:['Frasco','Tampa / válvula','Rótulo','Caixa']},
+  body_splash:{nome:'Body splash',ing:[['essencia','Essência'],['alcool','Álcool de cereais'],['agua','Água'],['aditivo','Glicerina']],emb:['Frasco','Tampa / válvula','Rótulo']}
+};
+let ftPid=null,ftLote=10,ftUltimo=0;
+const ftId=()=>{let v=uid();if(v<=ftUltimo)v=ftUltimo+1;ftUltimo=v;return v};
+const fichaDe=pid=>(db.fichas||[]).find(f=>f.pid===pid);
+const r2=v=>Math.round((+v||0)*100)/100;
+const ftN=v=>(+v||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
+function abreFicha(pid){ftPid=pid;render();scrollTo(0,0)}
+function ftFecha(){ftPid=null;render()}
+function ftNova(pid,tipo){
+  const m=FT_MOD[tipo],p=prod(pid);
+  db.fichas.push({id:ftId(),pid,tipo,volume:num(p&&p.ml)||0,macera:tipo==='perfume'?15:0,preparo:'',obs:'',
+    ingredientes:m.ing.map(([cat,nome])=>({id:ftId(),cat,nome,qtd:0,compraQtd:0,compraPreco:0})),
+    embalagem:m.emb.map(nome=>({id:ftId(),nome,qtd:1,custo:0})),atualizado:hoje()});
+  save();render();
+}
+function ftCopia(pid,de){
+  const o=db.fichas.find(f=>f.pid===+de);if(!o)return;
+  const c=clona(o);c.id=ftId();c.pid=pid;c.ingredientes.forEach(i=>{i.id=ftId()});c.embalagem.forEach(e=>{e.id=ftId()});c.atualizado=hoje();
+  db.fichas.push(c);save();toast('Ficha copiada. Ajuste as quantidades.');render();
+}
+function ftApaga(pid){
+  const p=prod(pid);if(!confirm('Apagar a ficha técnica de "'+(p?p.nome:'')+'"?'))return;
+  db.fichas=db.fichas.filter(f=>f.pid!==pid);save();render();
+}
+function ftCalc(f){
+  const ing=f.ingredientes.map(i=>{const cpu=(+i.compraQtd)>0?(+i.compraPreco||0)/(+i.compraQtd):0;return {...i,cpu,tot:(+i.qtd||0)*cpu}});
+  const emb=f.embalagem.map(e=>({...e,tot:(+e.qtd||0)*(+e.custo||0)}));
+  const ml=ing.reduce((s,i)=>s+(+i.qtd||0),0);
+  const ess=ing.filter(i=>i.cat==='essencia').reduce((s,i)=>s+(+i.qtd||0),0);
+  const liq=ing.reduce((s,i)=>s+i.tot,0),embTot=emb.reduce((s,e)=>s+e.tot,0);
+  return {ing,emb,ml,ess,conc:ml?ess/ml*100:0,liq,embTot,total:liq+embTot,
+    semPreco:ing.filter(i=>(+i.qtd||0)>0&&i.cat!=='agua'&&!(i.cpu>0)).length+emb.filter(e=>(+e.qtd||0)>0&&!(+e.custo>0)).length};   // água pode ser grátis
+}
+function ftResumoHtml(f,p){
+  const c=ftCalc(f),lucro=p.preco-c.total,marg=p.preco?lucro/p.preco*100:0,dif=(+f.volume||0)-c.ml;
+  return `
+  ${c.semPreco?`<div class="ftw">⚠ ${c.semPreco} item(ns) com quantidade mas sem preço: o custo está incompleto.</div>`:''}
+  ${(+f.volume>0&&c.ml>0&&Math.abs(dif)>Math.max(0.5,f.volume*0.03))?`<div class="ftw">⚠ Os ingredientes somam ${ftN(c.ml)} ml e o frasco é de ${ftN(f.volume)} ml (diferença de ${ftN(Math.abs(dif))} ml).</div>`:''}
+  <div class="ftk">
+    <div><span class="mut">Volume dos ingredientes</span><b>${ftN(c.ml)} ml</b></div>
+    <div><span class="mut">Concentração de essência</span><b>${ftN(c.conc)}%</b></div>
+    <div><span class="mut">Custo dos ingredientes</span><b>${R(c.liq)}</b></div>
+    <div><span class="mut">Custo da embalagem</span><b>${R(c.embTot)}</b></div>
+    <div><span class="mut">Custo total por unidade</span><b>${R(c.total)}</b></div>
+    <div><span class="mut">Preço de venda</span><b>${R(p.preco)}</b></div>
+    <div><span class="mut">Lucro por unidade</span><b style="color:${lucro<0?'#b3392f':'var(--gold-d)'}">${R(lucro)}</b></div>
+    <div><span class="mut">Margem</span><b>${marg.toFixed(0)}%</b></div>
+  </div>
+  ${c.total>0&&Math.abs(r2(c.total)-r2(p.custo))>=0.01?`<p class="mut">Custo hoje no cadastro do produto: <b>${R(p.custo)}</b>.
+    <button class="b s sm" onclick="ftUsaCusto()">Usar ${R(r2(c.total))} como custo do produto</button></p>`:(c.total>0?'<p class="mut">✓ O custo do cadastro já é o da ficha.</p>':'')}`;
+}
+function ftLoteHtml(f){
+  const c=ftCalc(f),n=Math.max(0,Math.round(num(ftLote)));
+  const linhas=[...c.ing.filter(i=>(+i.qtd||0)>0).map(i=>`<tr><td>${esc(i.nome)||'(sem nome)'}</td><td class="n">${ftN(i.qtd*n)} ml</td><td class="n">${R(i.tot*n)}</td></tr>`),
+    ...c.emb.filter(e=>(+e.qtd||0)>0).map(e=>`<tr><td>${esc(e.nome)||'(sem nome)'}</td><td class="n">${ftN(e.qtd*n)} un</td><td class="n">${R(e.tot*n)}</td></tr>`)].join('');
+  return `<div class="tw"><table class="rt"><tr><th>Item</th><th class="n">Quantidade</th><th class="n">Custo</th></tr>${linhas||'<tr><td colspan="3" class="mut">Preencha as quantidades acima.</td></tr>'}
+    <tr><td><b>Total do lote</b></td><td class="n">${ftN(c.ml*n)} ml</td><td class="n"><b>${R(c.total*n)}</b></td></tr></table></div>`;
+}
+function ftRecalc(){
+  const f=fichaDe(ftPid),p=prod(ftPid);if(!f||!p)return;
+  const c=ftCalc(f);
+  c.ing.forEach(i=>{const a=document.getElementById('ftcpu_'+i.id),b=document.getElementById('ftcl_'+i.id);if(a)a.textContent=i.cpu?R(i.cpu):'—';if(b)b.textContent=R(i.tot)});
+  c.emb.forEach(e=>{const a=document.getElementById('ftet_'+e.id);if(a)a.textContent=R(e.tot)});
+  const r=document.getElementById('ft_res');if(r)r.innerHTML=ftResumoHtml(f,p);
+  const l=document.getElementById('ft_lote');if(l)l.innerHTML=ftLoteHtml(f);
+}
+// edições gravam na hora e só atualizam os números (sem redesenhar os campos, para não perder o cursor)
+function ftSetF(campo,v){const f=fichaDe(ftPid);if(!f)return;f[campo]=['volume','macera'].includes(campo)?num(v):v;f.atualizado=hoje();save();ftRecalc()}
+function ftTipo(v){const f=fichaDe(ftPid);if(!f)return;f.tipo=v;f.atualizado=hoje();save();render()}
+function ftIng(id,campo,v){const f=fichaDe(ftPid),i=f&&f.ingredientes.find(x=>x.id===id);if(!i)return;i[campo]=(campo==='nome'||campo==='cat')?v.trim():num(v);f.atualizado=hoje();save();ftRecalc()}
+function ftEmb(id,campo,v){const f=fichaDe(ftPid),e=f&&f.embalagem.find(x=>x.id===id);if(!e)return;e[campo]=campo==='nome'?v.trim():num(v);f.atualizado=hoje();save();ftRecalc()}
+function ftAddIng(){const f=fichaDe(ftPid);if(!f)return;f.ingredientes.push({id:ftId(),cat:'outro',nome:'',qtd:0,compraQtd:0,compraPreco:0});save();render()}
+function ftAddEmb(){const f=fichaDe(ftPid);if(!f)return;f.embalagem.push({id:ftId(),nome:'',qtd:1,custo:0});save();render()}
+function ftDelIng(id){const f=fichaDe(ftPid);if(!f)return;f.ingredientes=f.ingredientes.filter(x=>x.id!==id);f.atualizado=hoje();save();render()}
+function ftDelEmb(id){const f=fichaDe(ftPid);if(!f)return;f.embalagem=f.embalagem.filter(x=>x.id!==id);f.atualizado=hoje();save();render()}
+function ftLoteSet(v){ftLote=Math.max(0,Math.round(num(v)));const l=document.getElementById('ft_lote');const f=fichaDe(ftPid);if(l&&f)l.innerHTML=ftLoteHtml(f)}
+function ftUsaCusto(){
+  const f=fichaDe(ftPid),p=prod(ftPid);if(!f||!p)return;
+  const novo=r2(ftCalc(f).total);
+  if(!confirm(`Mudar o custo de "${p.nome}" de ${R(p.custo)} para ${R(novo)}?\n\nIsso muda o lucro das próximas vendas (as vendas já feitas não mudam).`))return;
+  p.custo=novo;save();toast('Custo do produto atualizado ✓');render();
+}
+function ftIngRow(i){
+  return `<div class="ftr">
+    <div><label>Categoria</label><select onchange="ftIng(${i.id},'cat',this.value)">${FT_CATS.map(([k,n])=>`<option value="${k}" ${i.cat===k?'selected':''}>${n}</option>`).join('')}</select></div>
+    <div class="w2"><label>Ingrediente</label><input value="${esc(i.nome)}" placeholder="ex.: Essência Sauvage" onchange="ftIng(${i.id},'nome',this.value)"></div>
+    <div><label>Na unidade (ml)</label><input inputmode="decimal" value="${i.qtd||''}" onchange="ftIng(${i.id},'qtd',this.value)"></div>
+    <div><label>Comprei (ml)</label><input inputmode="decimal" value="${i.compraQtd||''}" onchange="ftIng(${i.id},'compraQtd',this.value)"></div>
+    <div><label>Paguei (R$)</label><input inputmode="decimal" value="${i.compraPreco||''}" onchange="ftIng(${i.id},'compraPreco',this.value)"></div>
+    <div class="ftc"><span class="mut">Custo/ml</span><b id="ftcpu_${i.id}"></b><span class="mut">Na unidade</span><b id="ftcl_${i.id}"></b></div>
+    <button class="b d sm" title="Remover" onclick="ftDelIng(${i.id})">✕</button></div>`;
+}
+function ftEmbRow(e){
+  return `<div class="ftr">
+    <div class="w2"><label>Item</label><input value="${esc(e.nome)}" placeholder="ex.: Frasco 50ml" onchange="ftEmb(${e.id},'nome',this.value)"></div>
+    <div><label>Qtd por unidade</label><input inputmode="decimal" value="${e.qtd||''}" onchange="ftEmb(${e.id},'qtd',this.value)"></div>
+    <div><label>Custo de cada (R$)</label><input inputmode="decimal" value="${e.custo||''}" onchange="ftEmb(${e.id},'custo',this.value)"></div>
+    <div class="ftc"><span class="mut">Na unidade</span><b id="ftet_${e.id}"></b></div>
+    <button class="b d sm" title="Remover" onclick="ftDelEmb(${e.id})">✕</button></div>`;
+}
+function fichaView(){
+  const p=prod(ftPid);if(!p){ftPid=null;return produtos()}
+  const f=fichaDe(ftPid);
+  const topo=`<div class="row" style="margin-bottom:14px"><button class="b s" onclick="ftFecha()">← Produtos</button></div>
+    <h2 style="margin:0 0 4px">Ficha técnica · ${esc(p.nome)}</h2><p class="mut" style="margin:0 0 14px">${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''}</p>`;
+  if(!f){
+    const outras=db.fichas.filter(x=>prod(x.pid));
+    return topo+`<div class="card"><p>Este produto ainda não tem ficha. Escolha o modelo para começar:</p>
+      <div class="row"><button class="b" onclick="ftNova(${p.id},'perfume')">Ficha de perfume</button><button class="b" onclick="ftNova(${p.id},'body_splash')">Ficha de body splash</button></div>
+      ${outras.length?`<p class="mut" style="margin-top:16px">Ou copie a fórmula de outro produto e só ajuste as quantidades:</p>
+      <select onchange="if(this.value)ftCopia(${p.id},this.value)"><option value="">Copiar de…</option>${outras.map(x=>`<option value="${x.pid}">${esc(prod(x.pid).nome)} (${FT_MOD[x.tipo]?FT_MOD[x.tipo].nome:x.tipo})</option>`).join('')}</select>`:''}</div>`;
+  }
+  return topo+`
+  <div class="card"><h2>Dados da ficha</h2><div class="grid">
+    <div><label>Tipo</label><select onchange="ftTipo(this.value)">${Object.entries(FT_MOD).map(([k,m])=>`<option value="${k}" ${f.tipo===k?'selected':''}>${m.nome}</option>`).join('')}</select></div>
+    <div><label>Volume final do frasco (ml)</label><input inputmode="decimal" value="${f.volume||''}" onchange="ftSetF('volume',this.value)"></div>
+    <div><label>Maceração (dias)</label><input inputmode="numeric" value="${f.macera||''}" onchange="ftSetF('macera',this.value)"></div>
+  </div></div>
+  <div class="card"><h2>Ingredientes <span class="mut" style="font-size:13px;font-weight:400">(por unidade pronta)</span></h2>
+    ${f.ingredientes.map(ftIngRow).join('')||'<p class="mut">Nenhum ingrediente.</p>'}
+    <div class="row"><button class="b s" onclick="ftAddIng()">+ Ingrediente</button></div>
+    <p class="mut" style="font-size:12px">“Comprei” e “Paguei” servem para achar o custo por ml: ex. frasco de essência de 100 ml que custou R$ 90.</p></div>
+  <div class="card"><h2>Embalagem</h2>
+    ${f.embalagem.map(ftEmbRow).join('')||'<p class="mut">Nenhum item.</p>'}
+    <div class="row"><button class="b s" onclick="ftAddEmb()">+ Item de embalagem</button></div></div>
+  <div class="card"><h2>Custo e margem</h2><div id="ft_res">${ftResumoHtml(f,p)}</div></div>
+  <div class="card"><h2>Modo de preparo e observações</h2>
+    <label>Passo a passo</label><textarea rows="5" style="width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px" onchange="ftSetF('preparo',this.value)" placeholder="ex.: 1) Misturar essência e fixador… 2) Adicionar o álcool… 3) Maturar 15 dias…">${esc(f.preparo)}</textarea>
+    <label style="margin-top:12px">Observações</label><textarea rows="3" style="width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px" onchange="ftSetF('obs',this.value)">${esc(f.obs)}</textarea></div>
+  <div class="card"><h2>Quanto preciso para um lote?</h2>
+    <div class="row" style="margin-bottom:10px"><div style="max-width:140px"><label>Unidades</label><input inputmode="numeric" value="${ftLote}" oninput="ftLoteSet(this.value)"></div></div>
+    <div id="ft_lote">${ftLoteHtml(f)}</div></div>
+  <div class="row"><button class="b" onclick="imprimeFicha()">Imprimir ficha</button><button class="b d" onclick="ftApaga(${p.id})">Apagar ficha</button></div>`;
+}
+function fichaImpressaoHtml(pid){
+  const p=prod(pid),f=fichaDe(pid);if(!p||!f)return '';
+  const c=ftCalc(f),lucro=p.preco-c.total;
+  const cat=k=>(FT_CATS.find(x=>x[0]===k)||[0,'Outro'])[1];
+  return `<div class="rel"><div class="rel-cab"><div><div class="rel-marca">AURA <span>PARFUM</span></div><div class="rel-sub">Ficha técnica · ${esc((FT_MOD[f.tipo]||{}).nome||f.tipo)}</div></div>
+    <div class="rel-per"><b>${esc(p.nome)}</b><br>${esc(p.marca)} ${p.ml?esc(p.ml)+'ml':''}<br>Atualizada em ${esc(f.atualizado||'')}</div></div>
+    <p class="rel-nota">Frasco: ${ftN(f.volume)} ml · Essência: ${ftN(c.conc)}% · Maceração: ${f.macera?f.macera+' dias':'—'}</p>
+    <h3>Ingredientes (por unidade)</h3><table><tr><th>Ingrediente</th><th>Categoria</th><th class="n">Quantidade</th><th class="n">Custo</th></tr>
+    ${c.ing.map(i=>`<tr><td>${esc(i.nome)||'(sem nome)'}</td><td>${cat(i.cat)}</td><td class="n">${ftN(i.qtd)} ml</td><td class="n">${R(i.tot)}</td></tr>`).join('')}
+    <tr class="tot"><td colspan="2">Total</td><td class="n">${ftN(c.ml)} ml</td><td class="n">${R(c.liq)}</td></tr></table>
+    <h3>Embalagem</h3><table><tr><th>Item</th><th class="n">Qtd</th><th class="n">Custo</th></tr>
+    ${c.emb.map(e=>`<tr><td>${esc(e.nome)||'(sem nome)'}</td><td class="n">${ftN(e.qtd)}</td><td class="n">${R(e.tot)}</td></tr>`).join('')}
+    <tr class="tot"><td colspan="2">Total</td><td class="n">${R(c.embTot)}</td></tr></table>
+    <h3>Custo e margem</h3><table class="rel-t"><tr><td>Custo total por unidade</td><td class="n">${R(c.total)}</td></tr><tr><td>Preço de venda</td><td class="n">${R(p.preco)}</td></tr>
+    <tr class="b"><td>Lucro por unidade</td><td class="n">${R(lucro)} (${p.preco?(lucro/p.preco*100).toFixed(0):0}%)</td></tr></table>
+    ${f.preparo?`<h3>Modo de preparo</h3><p style="white-space:pre-wrap">${esc(f.preparo)}</p>`:''}
+    ${f.obs?`<h3>Observações</h3><p style="white-space:pre-wrap">${esc(f.obs)}</p>`:''}
+    <div class="rel-rod">Documento interno · não compartilhar</div></div>`;
+}
+function imprimeFicha(){
+  document.getElementById('relatorio')?.remove();
+  const el=document.createElement('div');el.id='relatorio';el.innerHTML=fichaImpressaoHtml(ftPid);document.body.appendChild(el);
+  const limpa=()=>{el.remove();removeEventListener('afterprint',limpa)};
+  addEventListener('afterprint',limpa);
+  setTimeout(()=>window.print(),100);
+}
+
 boot();
 </script>
 </body>
