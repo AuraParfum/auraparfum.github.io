@@ -4187,11 +4187,14 @@ async function carregaDesp(){
   else toast('Não consegui carregar as despesas');
   if((tab==='despesas'||tab==='financas')&&!/INPUT|SELECT/.test((document.activeElement||{}).tagName||''))render();
 }
-const finTodos=()=>[...fin,...desp.map(d=>({id:'d'+d.id,data:d.data,tipo:'saida',categoria:d.categoria,descricao:d.descricao,valor:d.valor,pessoa:null,fonte:'desp'}))];
+/* contas parceladas: cada parcela vira uma saída no mês dela (ex.: máquina em 5x → 5 saídas, uma por mês) */
+const parceladas=()=>cfgFin.parceladas||[];
+const parcelasDe=c=>Array.from({length:c.n},(_,k)=>({id:'p'+c.id+'-'+(k+1),data:addMeses(c.primeira,k),tipo:'saida',categoria:c.cat||'Outros',descricao:`${c.desc} (parcela ${k+1}/${c.n})`,valor:c.valor,pessoa:null,fonte:'parcela',parcela:true,cid:c.id,k:k+1,n:c.n}));
+const finTodos=()=>[...fin,...desp.map(d=>({id:'d'+d.id,data:d.data,tipo:'saida',categoria:d.categoria,descricao:d.descricao,valor:d.valor,pessoa:null,fonte:'desp'})),...parceladas().flatMap(parcelasDe)];
 let fin=[],finLoaded=false,finPronto=false,finMes=hoje().slice(0,7),finErro='';
-const FIN_CATS=['Compra de estoque','Embalagem e frascos','Marketing e anúncios','Frete e entrega','Taxas e tarifas','Pró-labore','Outros'];
+const FIN_CATS=['Equipamentos','Compra de estoque','Embalagem e frascos','Marketing e anúncios','Frete e entrega','Taxas e tarifas','Pró-labore','Outros'];
 const CAT_FORA_RESULTADO=['Compra de estoque','Pró-labore','Retirada pessoal'];   // saem do caixa, mas não são despesa do resultado
-const CFG_FIN_PADRAO={prolabore:40,estoque:40,reserva:20,nomeA:'Eu',nomeB:'Sócio(a)',pctA:50};
+const CFG_FIN_PADRAO={parceladas:[],prolabore:40,estoque:40,reserva:20,nomeA:'Eu',nomeB:'Sócio(a)',pctA:50};
 let cfgFin={...CFG_FIN_PADRAO};
 async function carregaFin(){
   const {data:cf}=await sb.from('fin_config').select('cfg').maybeSingle();
@@ -4215,7 +4218,8 @@ function resumoFin(m){
   const pro=base*c.prolabore/100,partA=pro*c.pctA/100,partB=pro-partA;
   const ret=n=>soma(saidas.filter(l=>l.categoria==='Pró-labore'&&l.pessoa===n).map(l=>l.valor));
   const prol={base,pro,est:base*c.estoque/100,res:base*c.reserva/100,partA,partB,retA:ret('A'),retB:ret('B')};
-  return {prol,vs,ls,fat,lucro,custo,aVista,fiadoMes,recFiado,outrasEnt,totSaidas,despOper,compraEst,
+  const parc=ls.filter(l=>l.parcela);
+  return {prol,parc,totParc:soma(parc.map(l=>l.valor)),vs,ls,fat,lucro,custo,aVista,fiadoMes,recFiado,outrasEnt,totSaidas,despOper,compraEst,
     resultado:lucro+outrasEnt-despOper,caixa:aVista+recFiado+outrasEnt-totSaidas,
     porCat:Object.entries(saidas.reduce((o,l)=>(o[l.categoria]=(o[l.categoria]||0)+l.valor,o),{})).sort((a,b)=>b[1]-a[1])};
 }
@@ -4243,6 +4247,7 @@ function financas(){
     <tr><td>Saídas (despesas + compra de estoque)</td><td class="n" style="color:var(--red)">− ${R(x.totSaidas)}</td></tr>
     <tr class="tot"><td>Saldo do caixa</td><td class="n" style="color:${verde(x.caixa)}">${R(x.caixa)}</td></tr></table>
     <p class="mut" style="font-size:12px;margin:8px 0 0">Vendido no fiado este mês (ainda não recebido): <b>${R(x.fiadoMes)}</b>. O <b>resultado</b> usa o lucro das vendas menos as despesas; a compra de estoque entra só no caixa, para não contar duas vezes (o custo dos perfumes já está no lucro).</p></div>
+  ${parceladasHtml(x)}
   ${prolaboreHtml(x)}
   ${x.porCat.length?`<div class="card"><h2>Saídas por categoria</h2><table class="fintab">${x.porCat.map(([c,v])=>`<tr><td>${esc(c)}</td><td class="n">${R(v)}</td></tr>`).join('')}</table></div>`:''}
   <details class="card fold" ${innerWidth>760?'open':''}><summary>Novo lançamento</summary>
@@ -4257,7 +4262,7 @@ function financas(){
     ${x.ls.length?`<div class="tw"><table class="rt"><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class="n">Valor</th><th></th></tr>
     ${x.ls.map(l=>`<tr><td class="ttl">${l.data.split('-').reverse().join('/')}</td><td data-l="Categoria">${esc(l.categoria)}</td><td data-l="Descrição">${esc(l.descricao)||'—'}</td>
       <td class="n" data-l="Valor" style="color:${l.tipo==='saida'?'var(--red)':'var(--green)'}">${l.tipo==='saida'?'−':'+'} ${R(l.valor)}</td>
-      <td class="n act"><button class="b d sm" onclick="delLanc('${l.id}')">✕</button></td></tr>`).join('')}</table></div>`:'<p class="mut">Nenhum lançamento neste mês.</p>'}</div>`;
+      <td class="n act">${l.parcela?'<span class="mut" style="font-size:11px">parcela</span>':`<button class="b d sm" onclick="delLanc('${l.id}')">✕</button>`}</td></tr>`).join('')}</table></div>`:'<p class="mut">Nenhum lançamento neste mês.</p>'}</div>`;
 }
 const mv_=d=>{const dt=new Date(+finMes.slice(0,4),+finMes.slice(5)-1+d,1);return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')};
 /* ---------- RELATÓRIO PARA IMPRIMIR ---------- */
@@ -4288,6 +4293,7 @@ function relatorioHtml(per){ // per = 'YYYY-MM' (mês) ou 'YYYY' (ano inteiro)
   ${vs.length?`<table class="rel-g"><tr><th>Data</th><th>Cliente</th><th>Itens</th><th>Pgto</th><th class="n">Total</th><th class="n">Lucro</th></tr>
     ${vs.map(v=>`<tr><td>${d(v.data)}</td><td>${esc(v.cliente)||'—'}</td><td>${v.itens.map(i=>i.qtd+'× '+esc(i.nome)).join(', ')}</td><td>${esc(v.pagto)}</td><td class="n">${R(rec(v))}</td><td class="n">${R(v.lucro)}</td></tr>`).join('')}
     <tr class="tot"><td colspan="4">Total</td><td class="n">${R(x.fat)}</td><td class="n">${R(x.lucro)}</td></tr></table>`:'<p class="rel-nota">Nenhuma venda no período.</p>'}
+  ${x.parc.length?`<h3>Contas parceladas do período</h3><table class="rel-g"><tr><th>Data</th><th>Conta</th><th>Categoria</th><th class="n">Valor</th></tr>${[...x.parc].sort((a,b)=>a.data.localeCompare(b.data)).map(l=>`<tr><td>${d(l.data)}</td><td>${esc(l.descricao)}</td><td>${esc(l.categoria)}</td><td class="n">${R(l.valor)}</td></tr>`).join('')}<tr class="tot"><td colspan="3">Total a pagar em parcelas</td><td class="n">${R(x.totParc)}</td></tr></table>`:''}
   <h3>Lançamentos do período (${ls.length})</h3>
   ${ls.length?`<table class="rel-g"><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class="n">Valor</th></tr>
     ${ls.map(l=>`<tr><td>${d(l.data)}</td><td>${esc(l.categoria)}</td><td>${esc(l.descricao)||'—'}</td><td class="n">${l.tipo==='saida'?'−':'+'} ${R(l.valor)}</td></tr>`).join('')}</table>`:'<p class="rel-nota">Nenhum lançamento no período.</p>'}
@@ -4381,6 +4387,52 @@ function prolaboreHtml(x){
         <div><label>Parte da 1ª pessoa (%)</label><input type="number" min="0" max="100" value="${c.pctA}" onchange="setCfgFin('pctA',this.value)"></div></div>
       ${Math.abs(soma100-100)>0.001?`<p style="color:var(--red);font-size:13px;margin:8px 0 0">Os três percentuais somam ${soma100}%: o ideal é fechar 100%.</p>`:''}
     </details></div>`;
+}
+let parcOpen=false;
+function parceladasHtml(x){
+  const cs=parceladas(),hj=hoje(),dd=t=>String(t).split('-').reverse().join('/');
+  const lista=cs.map(c=>{const ps=parcelasDe(c),pagas=ps.filter(q=>q.data<=hj).length,rest=c.n-pagas;return {c,pagas,rest,saldo:rest*c.valor,prox:(ps.find(q=>q.data>hj)||{}).data}});
+  const aberto=lista.reduce((n,l)=>n+l.saldo,0);
+  return `<div class="card"><h2>Contas parceladas · ${mesNome(finMes)}</h2>
+    <div class="kpis" style="margin:8px 0 12px"><div class="kpi"><small>A pagar neste mês</small><b style="color:var(--red)">${R(x.totParc)}</b></div>
+      <div class="kpi"><small>Ainda falta pagar (todas as contas)</small><b>${R(aberto)}</b></div></div>
+    ${x.parc.length?`<table class="fintab">${[...x.parc].sort((a,b)=>a.data.localeCompare(b.data)).map(l=>`<tr><td>${dd(l.data)} · ${esc(l.descricao)}</td><td class="n">${R(l.valor)}</td></tr>`).join('')}
+      <tr class="tot"><td>Total das parcelas do mês</td><td class="n">${R(x.totParc)}</td></tr></table>`:'<p class="mut">Nenhuma parcela neste mês.</p>'}
+    <p class="mut" style="font-size:12px;margin:8px 0 0">As parcelas entram sozinhas nas saídas, no caixa e no resultado do mês de cada uma, e aparecem no relatório.</p>
+    <details style="margin-top:12px" ${parcOpen?'open':''} ontoggle="parcOpen=this.open"><summary style="cursor:pointer;font-weight:700">Cadastrar conta parcelada</summary>
+      <form onsubmit="salvaParcelada(event)" style="margin-top:10px"><div class="grid">
+        <div><label>O que foi comprado</label><input id="pc_desc" required placeholder="ex.: máquina de envase"></div>
+        <div><label>Categoria</label><input id="pc_cat" list="dl_fcat" value="Equipamentos" required></div>
+        <div><label>Valor da parcela (R$)</label><input id="pc_val" inputmode="decimal" required placeholder="0,00"></div>
+        <div><label>Número de parcelas</label><input id="pc_n" inputmode="numeric" required placeholder="ex.: 5"></div>
+        <div><label>Data da 1ª parcela</label><input id="pc_data" type="date" value="${hj}" required></div>
+        <div class="row"><button class="b">Cadastrar</button></div></div></form>
+      ${lista.length?`<div class="tw" style="margin-top:12px"><table class="rt"><tr><th>Conta</th><th class="n">Parcela</th><th class="n">Pagas</th><th class="n">Falta</th><th></th></tr>
+      ${lista.map(({c,pagas,rest,saldo,prox})=>`<tr><td class="ttl">${esc(c.desc)}<br><span class="mut">${esc(c.cat)} · ${c.n}× ${R(c.valor)} = ${R(c.n*c.valor)}</span></td>
+        <td class="n" data-l="Parcela">${R(c.valor)}</td><td class="n" data-l="Pagas">${Math.min(pagas,c.n)}/${c.n}</td>
+        <td class="n" data-l="Falta">${rest>0?R(saldo)+'<br><span class="mut">próx. '+dd(prox)+'</span>':'<span class="tag ok">quitada</span>'}</td>
+        <td class="n act"><button class="b d sm" onclick="delParcelada(${c.id})">✕</button></td></tr>`).join('')}</table></div>`:''}
+    </details></div>`;
+}
+async function gravaCfgFin(){
+  const {error}=await sb.from('fin_config').upsert({user_id:user.id,cfg:cfgFin,atualizado:new Date().toISOString()});
+  if(error){toast('Não salvou: '+error.message);return false}
+  return true;
+}
+async function salvaParcelada(e){
+  e.preventDefault();
+  const valor=num($('#pc_val').value),n=Math.round(num($('#pc_n').value)),desc=$('#pc_desc').value.trim();
+  if(!desc||!(valor>0)||!(n>=1&&n<=120)){toast('Confira o nome, o valor da parcela e o número de parcelas (1 a 120)');return}
+  const antes=cfgFin;
+  cfgFin={...cfgFin,parceladas:[...parceladas(),{id:Date.now(),desc,cat:$('#pc_cat').value.trim()||'Equipamentos',valor,n,primeira:$('#pc_data').value}]};
+  if(await gravaCfgFin()){parcOpen=true;toast('Conta parcelada cadastrada ✓')}else cfgFin=antes;
+  render();
+}
+async function delParcelada(id){
+  const c=parceladas().find(x=>x.id===id);if(!c||!confirm(`Excluir "${c.desc}"? As ${c.n} parcelas somem de todos os meses, inclusive das já pagas.`))return;
+  const antes=cfgFin;cfgFin={...cfgFin,parceladas:parceladas().filter(x=>x.id!==id)};
+  if(!await gravaCfgFin())cfgFin=antes;else toast('Conta excluída');
+  render();
 }
 let prolOpen=false;
 async function setCfgFin(k,v){
